@@ -35,13 +35,13 @@ Este proyecto convierte a tu agente de código en un **auditor de seguridad esta
 
 | Vector | Qué revisa | Ejemplos concretos que detecta |
 |---|---|---|
-| 🔴 **URLs y Recursos Expuestos** | Rutas públicas indebidas, permisos faltantes y archivos sensibles | Endpoints `/admin/*` sin sesión o rol, **IDOR** (`?id_estudiante=123` sin verificar dueño), archivos `.env`, dumps `.sql`/`.bak`/`.zip` en `public/`, `Options +Indexes` en `.htaccess`, `autoindex on` en Nginx, Swagger/Actuator expuestos. |
+| 🔴 **URLs y Recursos Expuestos** | Rutas públicas indebidas, permisos faltantes, errores internos y archivos sensibles | Endpoints `/admin/*` sin sesión o rol, **IDOR** / políticas RLS (`?id_estudiante=123` sin verificar dueño), archivos `.env`, dumps `.sql`/`.bak`/`.zip` en `public/`, fuga de stack traces/errores SQL en respuestas, `Options +Indexes` en `.htaccess`, `autoindex on` en Nginx, Swagger/Actuator expuestos y redirección HTTPS/HSTS. |
 | 🟠 **SQL Injection (SQLi)** | Consultas dinámicas manipulables por el usuario | Concatenación en `mysqli_query`, `PDO::query`, `JDBC`, `SqlCommand`; escapes inseguros de ORM (`DB::raw`, `whereRaw`, `sequelize.query`, `$queryRawUnsafe`, `FromSqlRaw`, `.raw()`); cláusulas `ORDER BY` o `IN (...)` sin lista blanca. |
-| 🟡 **Validación de Datos de Entrada** | Datos externos sin control estricto en el servidor | Validación solo en HTML/JS, paginación sin límite (`?limit=999999`), **Mass Assignment** (`$request->all()`, `req.body` directo a ORM), subida de archivos sin tipo MIME real ni límite, **Path Traversal** (`../`), XSS, Command Injection, Open Redirect y SSRF. |
+| 🟡 **Validación de Datos de Entrada** | Datos externos sin control estricto en el servidor | Validación solo en HTML/JS, recálculo de montos/aranceles/notas en servidor, paginación y tamaño de payload sin límite, falta de *rate limiting* en `/login`, **Mass Assignment** (`$request->all()`, `req.body` directo a ORM), subida de archivos sin tipo MIME real ni límite, **Path Traversal** (`../`), XSS (incluyendo URLs `javascript:`), Command Injection, Open Redirect y SSRF. |
 
 ### Los 3 entregables del sistema
 
-- 📝 **Informe técnico confidencial (`reports/<sistema>-<fecha>.md`):** para el equipo de desarrollo, con flujo `Origen → Destino`, fragmento vulnerable, impacto y código corregido listo para aplicar.
+- 📝 **Informe técnico confidencial (`reports/<sistema>-<fecha>.md`):** para el equipo de desarrollo, con flujo `Origen → Destino`, fragmento vulnerable (sin exponer nunca valores reales de secretos), impacto, código corregido y **checklist de verificación post-corrección**.
 - 📊 **Bitácora institucional sanitizada (`audit-log/runs.jsonl` y `DASHBOARD.md`):** historial automático sin secretos ni código sensible que mide qué tecnologías y fallos se repiten en la DTIC.
 - 📄 **Reporte consolidado de avance en PDF (`./dtic-reporte-pdf`):** documento ejecutivo A4 con semáforo de riesgo, gráficos vectoriales, tabla comparativa por sistema (Antes vs. Después) y plan de acción.
 
@@ -245,6 +245,6 @@ audit-dtic/
 
 - **Base metodológica:** las copias auditadas de las 3 skills más instaladas en `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y su análisis comparativo están documentados en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md).
 - **Próximas fases previstas:**
-  - [ ] **Fase 2 — Más cobertura estática:** escaneo de secretos (`gitleaks`), dependencias vulnerables (`osv-scanner` / `trivy`) e indicadores de compromiso post-incidente (webshells y persistencia).
+  - [ ] **Fase 2 — Más cobertura estática:** nuevas skills dedicadas `dtic-audit-auth-sessions` (hashes de contraseñas `bcrypt`/`argon2` vs `md5`/`sha1`, cookies `HttpOnly`/`Secure`/`SameSite`, CSRF), `dtic-audit-secrets` (`.env` en `.gitignore`, claves en frontend `VITE_*`/`NEXT_PUBLIC_*`, historial Git con `gitleaks`), `dtic-audit-dependencies` (`composer audit`, `npm audit`, `pip-audit`, `osv-scanner`) e indicadores de compromiso post-incidente (webshells y persistencia).
   - [ ] **Fase 3 — Verificación dinámica controlada:** pruebas DAST no destructivas sobre entornos de *staging* / pruebas.
   - [ ] **Fase 4 — Automatización CI/CD:** integración en pipelines internos de la DTIC.

@@ -29,7 +29,8 @@ Skill especializada en auditar la validación de entradas en la frontera del ser
 ### 1. Validación en Servidor: Tipo, Formato, Rango y Límites (CWE-20)
 - **Validación ausente o solo en cliente:** formularios con `required`/`pattern`/`min`/`max` únicamente en HTML/JS mientras el backend lee directo `$_POST`, `req.body` o `request.json` sin validar.
 - **Integridad de negocio y tipos:** aceptar montos o cantidades negativas (`<= 0`), notas fuera de rango (`0..100`), estados inválidos, strings donde se espera un entero o arreglos/objetos inesperados (*type confusion*, especialmente en JSON/PHP).
-- **Paginación y lotes sin cota (CWE-770):** parámetros `limit`, `per_page`, `size`, `pageSize` o arreglos de entrada sin tope máximo en el servidor (ej. permitir `?limit=9999999` para volcar tablas o agotar memoria).
+- **Recálculo de montos, aranceles y reglas de negocio en servidor (CWE-602 / CWE-840):** nunca confiar en campos críticos enviados desde el cliente (`monto`, `precio`, `arancel`, `total`, `descuento`, `nota_final`, `pagado`); el servidor debe recalcularlos desde la base de datos o catálogo oficial.
+- **Paginación, tamaño de payload y límites de tasa (CWE-770 / CWE-307):** parámetros `limit`, `per_page`, `size`, `pageSize` o arreglos sin tope máximo en el servidor (ej. `?limit=9999999`), ausencia de límite de tamaño de cuerpo (`body` JSON/form) y falta de *rate limiting* en `/login`, recuperación de contraseña o endpoints públicos costosos.
 
 ### 2. Mass Assignment / Over-posting (CWE-915)
 - Pasar el cuerpo completo del request (`$request->all()`, `req.body`, `$_POST`, JSON deserializado directo a una entidad/modelo ORM) hacia `create()`, `update()`, `fill()`, `save()` o `Object.assign()`.
@@ -46,7 +47,7 @@ Skill especializada en auditar la validación de entradas en la frontera del ser
   - Concatenar parámetros (`?file=`, `?ruta=`, `?doc=`) a rutas de disco (`fopen`, `readfile`, `sendFile`, `res.download`, `unlink`) sin `basename()` ni verificación de ruta canónica (`realpath()` / `Path.resolve()`) dentro del directorio raíz permitido.
 
 ### 4. Entradas sin Sanitizar hacia Sinks Peligrosos (XSS, Command Injection, Open Redirect, SSRF)
-- **XSS (CWE-79):** salidas sin escape (`echo $_GET[...]`, `{!! $var !!}`, `dangerouslySetInnerHTML`, `v-html`, `innerHTML`, `|safe`).
+- **XSS (CWE-79):** salidas sin escape (`echo $_GET[...]`, `{!! $var !!}`, `dangerouslySetInnerHTML`, `v-html`, `innerHTML`, `|safe`, `@Html.Raw`) y URLs controladas por el usuario en `href`/`src` sin rechazar esquemas peligrosos como `javascript:`.
 - **Command Injection (CWE-78):** entradas en `exec()`, `shell_exec()`, `system()`, `passthru()`, `proc_open()`, `child_process.exec()`, `os.system()`, `subprocess(..., shell=True)`, `Runtime.getRuntime().exec()`.
 - **Open Redirect (CWE-601):** redirección sin validar dominio/ruta interna (`header("Location: " . $_GET['next'])`, `res.redirect(req.query.next)`).
 - **SSRF (CWE-918):** el servidor realiza peticiones HTTP (`curl`, `file_get_contents`, `fetch`, `axios`, `requests.get`) hacia una URL controlada por el usuario sin lista blanca de hosts ni bloqueo de IPs privadas/internas.

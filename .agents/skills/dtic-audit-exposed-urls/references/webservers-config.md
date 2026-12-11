@@ -14,6 +14,9 @@ rg -n "directoryBrowse|customErrors|allowAll" --glob "web.config"
 
 # Docker / Compose
 rg -n "EXPOSE|ports:|privileged:|--env|ENV " --glob "Dockerfile*" --glob "docker-compose*.yml" --glob "docker-compose*.yaml"
+
+# HTTPS y cabeceras de seguridad
+rg -n "Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options|RewriteCond.*HTTPS|return 301 https" --glob ".htaccess" --glob "*.conf" --glob "web.config"
 ```
 
 ## Hallazgos Frecuentes en Despliegues Universitarios
@@ -45,3 +48,10 @@ rg -n "EXPOSE|ports:|privileged:|--env|ENV " --glob "Dockerfile*" --glob "docker
 ### 4. Docker / `docker-compose`
 - Puertos internos de base de datos (`3306`, `5432`, `6379`, `27017`) o paneles administrativos publicados en `0.0.0.0:puerto` en lugar de `127.0.0.1:puerto` o red interna.
 - Montaje de volúmenes del código completo (`.:/var/www/html`) exponiendo `.git` o `.env` dentro del webroot del servidor web.
+
+### 5. HTTPS Obligatorio y Cabeceras de Seguridad
+- Confirmar redirección forzada HTTP → HTTPS en entornos productivos (`return 301 https://$host$request_uri;` en Nginx o `RewriteRule` en Apache) y cabeceras mínimas de endurecimiento:
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains` (HSTS)
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: SAMEORIGIN` (o `DENY`)
+- Si TLS y las cabeceras se aplican en un balanceador o proxy reverso externo no versionado en el repositorio, marcarlo en **Puntos que Requieren Verificación de Despliegue** en lugar de emitir un falso positivo.

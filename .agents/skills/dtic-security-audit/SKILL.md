@@ -15,6 +15,7 @@ Punto de entrada único para auditar cualquier repositorio de la **DTIC – USFX
 1. **Reconocimiento primero:** nunca auditar sin ejecutar `dtic-repo-recon` al inicio.
 2. **Modo 100% pasivo sobre código fuente:** no contactar URLs en vivo, no usar credenciales reales ni generar exploits ofensivos.
 3. **Evidencia verificada:** todo hallazgo confirmado requiere `Archivo:Línea`, flujo `Origen → Destino` y ausencia comprobada de mitigación en middlewares/validadores globales.
+4. **Confidencialidad de secretos:** nunca transcribir valores reales de contraseñas, API keys o tokens encontrados en el repositorio; citar únicamente el nombre de la variable y `archivo:línea`.
 
 ---
 

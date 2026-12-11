@@ -76,3 +76,14 @@
 1. **Inmediato (0–48 h — Críticos):** `<...>`
 2. **Corto plazo (1 semana — Altos):** `<...>`
 3. **Mantenimiento / Endurecimiento (Medios y Bajos):** `<...>`
+
+---
+
+## 7. Checklist de Verificación Post-Corrección (Para el Desarrollador)
+
+> Comprobaciones concretas y seguras en entorno local o de pruebas para confirmar que los hallazgos críticos y altos quedaron efectivamente cerrados antes de re-auditar:
+
+- [ ] `<Ej. Intentar acceder a /admin/export sin sesión en entorno local: debe devolver 401/403.>`
+- [ ] `<Ej. Enviar un monto alterado en el body del formulario: el servidor debe recalcular el monto oficial desde la BD.>`
+- [ ] `<Ej. Provocar un error controlado en un endpoint: la respuesta debe ser genérica sin stack trace ni mensaje SQL.>`
+- [ ] `<Ej. Re-ejecutar dtic-security-audit con el mismo system_alias para registrar el cierre en la bitácora y el PDF institucional.>`

@@ -24,6 +24,7 @@ Skill especializada en detectar exposición de rutas, fallos de control de acces
 
 - Analiza únicamente código fuente y configuraciones en disco.
 - **Prohibido** hacer peticiones HTTP a URLs desplegadas, probar credenciales reales o redactar scripts de ataque.
+- **Confidencialidad de secretos:** si detectas archivos `.env` o credenciales expuestas, **nunca** imprimas sus valores reales en el informe; reporta únicamente el nombre de la variable y `archivo:línea`.
 
 ## Flujo de Auditoría
 
@@ -44,13 +45,15 @@ Enumera todas las rutas, endpoints API, controladores y scripts directos accesib
 2. **Falta de validación de rol / escalada vertical (CWE-863)**
    - Rutas que verifican únicamente si el usuario inició sesión (`auth`, `isset($_SESSION['user'])`), pero permiten que un rol inferior (p. ej. estudiante) ejecute acciones de docente o administrador.
 
-3. **IDOR / Autorización a nivel de objeto (CWE-639)**
-   - Parámetros en URL, query o body (`id`, `id_estudiante`, `ci`, `kardex_id`, `tramite_id`, `archivo_id`) usados directamente en consultas o descargas sin comprobar que el registro pertenezca al usuario autenticado (o que su rol tenga permiso explícito sobre ese registro).
+3. **IDOR / Autorización a nivel de objeto y RLS (CWE-639)**
+   - Parámetros en URL, query o body (`id`, `id_estudiante`, `ci`, `kardex_id`, `tramite_id`, `archivo_id`) usados directamente en consultas o descargas sin comprobar que el registro pertenezca al usuario autenticado (o que su rol tenga permiso explícito sobre ese registro). En proyectos con PostgreSQL/Supabase, verificar también si las políticas *Row Level Security* (RLS) están habilitadas y correctamente restringidas.
 
 4. **Archivos sensibles, herramientas de debug y configuración web expuesta**
    - Archivos `.env` reales, dumps `.sql`, respaldos `.bak`/`.old`/`.zip`/`.tar.gz`, `phpinfo.php` o scripts de prueba (`test.php`, `debug.php`, `install.php`) dentro del árbol público.
    - Consolas/documentación expuestas sin restricción: Swagger/OpenAPI en producción, Spring Actuator (`/actuator/*`), Laravel Telescope/Horizon/Debugbar, GraphQL Playground/Introspection.
+   - **Fuga de errores internos y consultas SQL (CWE-209):** bloques `catch` o manejadores globales que devuelven stack traces, rutas de disco o mensajes crudos de base de datos (`$e->getMessage()`, `err.stack`) al cliente en lugar de devolver un error genérico y registrar el detalle solo en logs internos.
    - Configuraciones inseguras de servidor web: `Options +Indexes` (*directory listing*), `autoindex on`, `.git/` o `.env` sin bloqueo en `.htaccess`/`nginx.conf`/`web.config`, `APP_DEBUG=true`, o CORS con `origin: *` combinado con `credentials: true`.
+   - **HTTPS obligatorio y cabeceras de seguridad:** verificar redirección HTTP→HTTPS en producción y cabeceras básicas (`Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`); si el proyecto delega TLS/cabeceras a un proxy reverso externo no visible en el repo, registrarlo como **`Requiere verificación de despliegue`**.
 
 ## Filtro de Falsos Positivos
 

@@ -55,8 +55,8 @@ Antes de escribir el informe final, re-lee cada línea citada y aplica estos fil
 ### Fase 4 — Emisión del Reporte Estandarizado
 Redacta el informe final siguiendo **estrictamente** la estructura de [resources/report-template.md](./resources/report-template.md). Si un pilar no arrojó hallazgos confirmados tras revisar el código aplicable, indícalo explícitamente sin inventar hallazgos de relleno. Si se guarda el reporte completo en disco para un sistema real de la DTIC, guárdalo dentro de `reports/<sistema>-<YYYY-MM-DD>.md` (carpeta ignorada en Git para proteger confidencialidad).
 
-### Fase 5 — Registro Automático en Bitácora (Telemetría Sanitizada)
-Al finalizar la auditoría, registra una entrada resumida y **100% sanitizada** en la bitácora central mediante [log_audit_run.py](./scripts/log_audit_run.py):
+### Fase 5 — Registro Automático de Telemetría Sanitizada y Aviso de PR
+Al finalizar la auditoría, registra una entrada resumida y **100% sanitizada** mediante [log_audit_run.py](./scripts/log_audit_run.py), que guarda **1 archivo JSON único** en `audit-log/runs/<fecha>_<alias>_<id>.json` (sin conflictos de merge entre integrantes del equipo):
 
 ```bash
 python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py record --stdin <<'EOF'
@@ -81,4 +81,9 @@ EOF
 ```
 
 - **Regla estricta:** nunca incluyas URLs (`http://`/`https://`), IPs, credenciales, tokens ni fragmentos de código en el JSON; solo conteos, nombres abstractos de tecnologías no detectadas (`unmatched_tech`), falsos positivos filtrados y brechas (`skill_gaps`).
-- Verifica que el comando termine con código `0` y regenere `audit-log/DASHBOARD.md`.
+- Verifica que el comando termine con código `0`.
+- **Aviso obligatorio al finalizar la auditoría:** incluye siempre al cierre de tu respuesta al desarrollador la ruta exacta del archivo `.json` generado y el comando listo para enviar su Pull Request al repositorio **privado** de telemetría DTIC mediante [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh):
+  ```bash
+  ./dtic-enviar-pr <ruta_al_archivo_json> --repo /ruta/a/dtic-audit-telemetry
+  # (o usa --dry-run para validar y ver los comandos git sin ejecutar push)
+  ```

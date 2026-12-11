@@ -1,13 +1,13 @@
 ---
 name: dtic-skill-evolve
 description: >-
-  Analiza la bitácora acumulada de auditorías DTIC (audit-log/runs.jsonl y DASHBOARD.md) para proponer mejoras basadas en evidencia
+  Analiza la telemetría acumulada de auditorías DTIC (audit-log/runs/*.json y DASHBOARD.md) para proponer mejoras basadas en evidencia
   en detect_stack.sh, guías references/ y filtros anti-falsos positivos. Úsala periódicamente (cada 5–10 sistemas auditados) o cuando se pida evolucionar o calibrar las skills DTIC.
 ---
 
-# DTIC Skill Evolve — Evolución por Lotes Basada en Bitácora
+# DTIC Skill Evolve — Evolución por Lotes Basada en Telemetría
 
-Skill de mantenimiento y mejora continua para la suite DTIC. Consolida la telemetría sanitizada de [`audit-log/runs.jsonl`](../../../audit-log/runs.jsonl) y [`audit-log/DASHBOARD.md`](../../../audit-log/DASHBOARD.md) para proponer parches precisos sin sobreajustar las skills a un solo repositorio ni auto-editar prompts sin supervisión.
+Skill de mantenimiento y mejora continua para la suite DTIC. Consolida la telemetría sanitizada de los PRs integrados en `audit-log/runs/*.json` (esquema en [`audit-log/SCHEMA.md`](../../../audit-log/SCHEMA.md)) y [`audit-log/DASHBOARD.md`](../../../audit-log/DASHBOARD.md) para proponer parches precisos sin sobreajustar las skills a un solo repositorio ni auto-editar prompts sin supervisión.
 
 ## Flujo de Trabajo
 

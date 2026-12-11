@@ -1,6 +1,23 @@
-# Esquema de la Bitácora de Auditorías (`audit-log/runs.jsonl`)
+# Esquema de Telemetría de Auditorías (`audit-log/runs/*.json`)
 
-La bitácora almacena **una línea JSON por cada ejecución** de la suite DTIC en `audit-log/runs.jsonl` y genera automáticamente el tablero resumido `audit-log/DASHBOARD.md`.
+Para permitir que varios desarrolladores de la **DTIC – USFX** trabajen en paralelo y envíen sus registros mediante **Pull Requests sin conflictos de merge**, cada auditoría guarda **un único archivo JSON individual** en:
+
+```text
+audit-log/runs/<YYYY-MM-DD>_<system_alias>_<run_id>.json
+```
+
+*(Nota: `log_audit_run.py` y `./dtic-reporte-pdf` mantienen soporte retrocompatible de lectura si existe un archivo legado `audit-log/runs.jsonl`.)*
+
+---
+
+## Flujo de Trabajo en Equipo (Pull Request)
+
+1. **Desarrollador:** termina `dtic-security-audit` → se crea `audit-log/runs/<fecha>_<alias>_<id>.json` → ejecuta:
+   ```bash
+   ./dtic-enviar-pr --repo /ruta/a/dtic-audit-telemetry
+   ```
+   El comando valida el archivo, crea una rama `telemetry/...`, hace commit **únicamente** de ese `.json` (sin tocar `DASHBOARD.md` para evitar conflictos) y sube/abre el PR hacia el repositorio **privado** de telemetría DTIC.
+2. **Mantenedor / Líder DTIC:** revisa los PRs, valida con `log_audit_run.py validate audit-log/runs/`, hace merge, regenera `DASHBOARD.md` (`log_audit_run.py dashboard`), emite el PDF institucional (`./dtic-reporte-pdf`) y corre `dtic-skill-evolve` para publicar mejoras en `audit-dtic`.
 
 ---
 
@@ -9,16 +26,15 @@ La bitácora almacena **una línea JSON por cada ejecución** de la suite DTIC e
 El script `log_audit_run.py` determina dónde escribir en este orden de prioridad:
 1. `--log-dir <ruta>` (si se pasa explícitamente).
 2. Variable de entorno `DTIC_AUDIT_HOME` → `<DTIC_AUDIT_HOME>/audit-log`.
-3. Raíz del repositorio central `audit-dtic` resuelta desde la ubicación real del script (`<audit-dtic>/audit-log`), o `/home/jesulim/audit-dtic/audit-log` como respaldo.
-
-De este modo, aunque copies o enlaces las skills a otros repositorios, si defines `DTIC_AUDIT_HOME=/ruta/a/audit-dtic` toda la telemetría se concentra en un único lugar.
+3. Raíz del repositorio central `audit-dtic` resuelta desde la ubicación real del script (`<audit-dtic>/audit-log`).
 
 ---
 
-## Estructura de Cada Registro en `runs.jsonl`
+## Estructura de Cada Archivo `runs/*.json`
 
 ```json
 {
+  "run_id": "4a7d8df7",
   "timestamp": "2026-12-11T13:45:00-04:00",
   "system_alias": "siga-kardex",
   "commit_sha": "a1b2c3d",
@@ -60,9 +76,7 @@ De este modo, aunque copies o enlaces las skills a otros repositorios, si define
 
 ## Reglas Estrictas de Sanitización (Guardrails)
 
-`log_audit_run.py` **rechaza con error** cualquier registro que contenga:
+Tanto `log_audit_run.py record` como `log_audit_run.py validate` **rechazan con error** cualquier archivo que contenga:
 - URLs completas (`http://`, `https://`) o direcciones IPv4.
 - Secretos, tokens o llaves privadas (`-----BEGIN`, `sk-`, `ghp_`, `AKIA`, JWT `eyJ...`, `password=`, `secret=`, `api_key=`, `token=`, DSN `mysql://`, `postgres://`, etc.).
 - Bloques de código cercados (```` ``` ````) o elementos de texto con más de **240 caracteres**.
-
-> La bitácora registra **patrones abstractos, tecnologías no detectadas y estadísticas**, nunca credenciales ni fragmentos de código vulnerable.

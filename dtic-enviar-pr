@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Comando directo para validar y preparar/enviar un Pull Request con la telemetría de auditoría DTIC.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec bash "$SCRIPT_DIR/.agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh" "$@"

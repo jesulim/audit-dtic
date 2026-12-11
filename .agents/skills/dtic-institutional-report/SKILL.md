@@ -1,13 +1,13 @@
 ---
 name: dtic-institutional-report
 description: >-
-  Genera un reporte consolidado de avance institucional en PDF a partir de la bitácora sanitizada (audit-log/runs.jsonl) para la DTIC USFX.
+  Genera un reporte consolidado de avance institucional en PDF a partir de la telemetría sanitizada (audit-log/runs/*.json) para la DTIC USFX.
   Úsala cuando el usuario pida un reporte institucional, informe ejecutivo consolidado, avance global de sistemas o exportar el estado de auditorías a PDF.
 ---
 
 # DTIC Institutional Report — Reporte Consolidado de Avance en PDF
 
-Genera un documento PDF ejecutivo en formato A4 con el avance consolidado de todos los sistemas auditados de la **DTIC – USFX** a partir de [`audit-log/runs.jsonl`](../../../audit-log/runs.jsonl) (sin exponer secretos, URLs ni código fuente sensible).
+Genera un documento PDF ejecutivo en formato A4 con el avance consolidado de todos los sistemas auditados de la **DTIC – USFX** a partir de los archivos sanitizados en `audit-log/runs/*.json` (esquema en [`audit-log/SCHEMA.md`](../../../audit-log/SCHEMA.md), sin exponer secretos, URLs ni código fuente sensible).
 
 ## Ejecución Rápida (Comando Directo)
 

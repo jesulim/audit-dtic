@@ -104,19 +104,45 @@ def resolve_output_path(explicit_out: str | None, repo_root: Path) -> Path:
     return repo_root / "reports" / f"informe-avance-institucional-dtic-{today}.pdf"
 
 
-def load_runs(runs_file: Path) -> list[dict[str, Any]]:
-    if not runs_file.is_file():
-        return []
+def load_runs(log_dir: Path) -> list[dict[str, Any]]:
+    """Carga 1-archivo-por-corrida en `runs/*.json` y (retrocompatible) `runs.jsonl`."""
     items: list[dict[str, Any]] = []
-    with runs_file.open("r", encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, start=1):
-            s = line.strip()
-            if not s:
-                continue
+    seen_keys: set[tuple[str, ...]] = set()
+
+    def _add(rec: dict[str, Any]) -> None:
+        rid = str(rec.get("run_id", "")).strip()
+        key = (
+            ("id", rid)
+            if rid
+            else ("ts", str(rec.get("timestamp", "")), str(rec.get("system_alias", "")), str(rec.get("mode", "")))
+        )
+        if key not in seen_keys:
+            seen_keys.add(key)
+            items.append(rec)
+
+    runs_subdir = log_dir / "runs"
+    if runs_subdir.is_dir():
+        for jf in sorted(runs_subdir.glob("*.json")):
             try:
-                items.append(json.loads(s))
+                obj = json.loads(jf.read_text(encoding="utf-8"))
             except json.JSONDecodeError as exc:
-                raise ValueError(f"Línea {lineno} inválida en {runs_file}: {exc}") from exc
+                raise ValueError(f"JSON inválido en {jf}: {exc}") from exc
+            if isinstance(obj, dict):
+                _add(obj)
+
+    runs_file = log_dir / "runs.jsonl"
+    if runs_file.is_file():
+        with runs_file.open("r", encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, start=1):
+                s = line.strip()
+                if not s:
+                    continue
+                try:
+                    obj = json.loads(s)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Línea {lineno} inválida en {runs_file}: {exc}") from exc
+                if isinstance(obj, dict):
+                    _add(obj)
     return items
 
 
@@ -480,7 +506,7 @@ class ReportCanvas:
             pctx.set_source_rgb(*SLATE_500)
             l_left = make_layout(
                 pctx,
-                "Fuente: audit-log/runs.jsonl (sin credenciales, IPs ni código fuente sensible)",
+                "Fuente: audit-log/runs/*.json (telemetría sanitizada sin credenciales, IPs ni código)",
                 7.2,
                 width_pt=CONTENT_W - 90,
             )
@@ -918,9 +944,8 @@ def build_pdf(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root()
     log_dir = resolve_log_dir(args.log_dir, repo_root)
     output_path = resolve_output_path(args.output, repo_root)
-    runs_file = log_dir / "runs.jsonl"
 
-    runs = load_runs(runs_file)
+    runs = load_runs(log_dir)
     systems_filter: set[str] = set()
     for item in args.system or []:
         for part in item.split(","):
@@ -971,7 +996,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Genera el reporte consolidado de avance institucional DTIC en PDF."
     )
-    parser.add_argument("--log-dir", help="Directorio donde reside runs.jsonl (default: DTIC_AUDIT_HOME/audit-log)")
+    parser.add_argument("--log-dir", help="Directorio de telemetría con runs/*.json (default: DTIC_AUDIT_HOME/audit-log)")
     parser.add_argument("-o", "--output", help="Ruta del PDF de salida (default: reports/informe-avance-institucional-dtic-YYYY-MM-DD.pdf)")
     parser.add_argument("--since", help="Filtrar corridas desde fecha YYYY-MM-DD (inclusive)")
     parser.add_argument("--until", help="Filtrar corridas hasta fecha YYYY-MM-DD (inclusive)")

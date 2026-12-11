@@ -17,9 +17,10 @@
 3. [⚡ Inicio rápido en 3 pasos](#inicio-rapido)
 4. [🧠 Cómo funciona por dentro (Diagrama)](#como-funciona)
 5. [🛠️ Guía de uso paso a paso](#guia-de-uso)
-6. [🧩 Catálogo de las 7 skills y tecnologías soportadas](#catalogo)
-7. [🗂️ Estructura de carpetas y confidencialidad](#estructura)
-8. [🗺️ Base metodológica y roadmap](#roadmap)
+6. [🤝 Trabajo en equipo: envío de telemetría por Pull Request](#trabajo-en-equipo)
+7. [🧩 Catálogo de las 7 skills y tecnologías soportadas](#catalogo)
+8. [🗂️ Estructura de carpetas y confidencialidad](#estructura)
+9. [🗺️ Base metodológica y roadmap](#roadmap)
 
 ---
 
@@ -42,7 +43,7 @@ Este proyecto convierte a tu agente de código en un **auditor de seguridad esta
 ### Los 3 entregables del sistema
 
 - 📝 **Informe técnico confidencial (`reports/<sistema>-<fecha>.md`):** para el equipo de desarrollo, con flujo `Origen → Destino`, fragmento vulnerable (sin exponer nunca valores reales de secretos), impacto, código corregido y **checklist de verificación post-corrección**.
-- 📊 **Bitácora institucional sanitizada (`audit-log/runs.jsonl` y `DASHBOARD.md`):** historial automático sin secretos ni código sensible que mide qué tecnologías y fallos se repiten en la DTIC.
+- 📊 **Telemetría institucional sanitizada (`audit-log/runs/*.json` y `DASHBOARD.md`):** 1 archivo JSON único por auditoría (sin secretos ni código sensible y sin conflictos de merge) para consolidar hallazgos por Pull Request y evolucionar la suite.
 - 📄 **Reporte consolidado de avance en PDF (`./dtic-reporte-pdf`):** documento ejecutivo A4 con semáforo de riesgo, gráficos vectoriales, tabla comparativa por sistema (Antes vs. Después) y plan de acción.
 
 ---
@@ -123,9 +124,10 @@ flowchart TD
     F2B --> F3
     F2C --> F3
     F3 --> F4["Fase 4: Informe Confidencial · reports/sistema-fecha.md"]
-    F3 --> F5["Fase 5: Bitácora Sanitizada · audit-log/runs.jsonl"]
-    F5 --> PDF["./dtic-reporte-pdf · Informe Consolidado PDF A4"]
-    F5 --> EVO["dtic-skill-evolve · Mejora Continua por Lotes"]
+    F3 --> F5["Fase 5: Telemetría Sanitizada · audit-log/runs/*.json"]
+    F5 --> PR["./dtic-enviar-pr · Pull Request al Repo Privado DTIC"]
+    PR --> PDF["./dtic-reporte-pdf · Informe Consolidado PDF A4"]
+    PR --> EVO["dtic-skill-evolve · Mejora Continua por Lotes"]
 
     classDef dark fill:#0F172A,stroke:#991B1B,color:#FFFFFF,stroke-width:2px;
     classDef blue fill:#EFF6FF,stroke:#1D4ED8,color:#1E3A8A,stroke-width:1.5px;
@@ -137,7 +139,7 @@ flowchart TD
     class F2A,F2B,F2C blue;
     class F3 amber;
     class F4 red;
-    class F5,PDF,EVO green;
+    class F5,PR,PDF,EVO green;
 ```
 
 ---
@@ -195,8 +197,46 @@ Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pd
 
 ---
 
+<a id="trabajo-en-equipo"></a>
+## 🤝 6. Trabajo en equipo: envío de telemetría por Pull Request
+
+Cuando cada integrante de la DTIC instala las skills en su propio proyecto, cada auditoría genera **un archivo JSON individual y único** en `audit-log/runs/<fecha>_<alias>_<id>.json`. Esto permite que varias personas envíen sus registros al mismo tiempo mediante **Pull Requests con cero conflictos de merge**.
+
+> [!CAUTION]
+> **Separa la herramienta de los datos institucionales:** mantén las skills en `audit-dtic` y usa un **repositorio estrictamente PRIVADO de la DTIC** (por ejemplo `dtic-audit-telemetry`) para recibir los Pull Requests de telemetría de sistemas reales de la USFX. El comando `./dtic-enviar-pr` bloquea por defecto el envío hacia `audit-dtic` para evitar filtraciones accidentales.
+
+### Flujo para cada desarrollador (después de auditar su sistema)
+
+Al terminar `dtic-security-audit`, la Fase 5 guarda el archivo `.json` sanitizado y te recuerda enviarlo con [`./dtic-enviar-pr`](./dtic-enviar-pr):
+
+```bash
+# Configura una sola vez la ruta local del repo PRIVADO de telemetría DTIC
+export DTIC_TELEMETRY_REPO=/ruta/a/dtic-audit-telemetry
+
+# Valida el JSON más reciente, crea una rama telemetry/..., hace commit SOLO de ese archivo y sube el PR
+./dtic-enviar-pr
+
+# O previsualiza todos los pasos sin hacer push (--dry-run)
+./dtic-enviar-pr --dry-run
+```
+
+### Flujo para el responsable / mantenedor de la suite
+
+1. **Validar e integrar PRs:** revisa cada Pull Request (puedes validar toda la carpeta con `python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py validate /ruta/repo-privado/audit-log/runs/`) y haz *merge*.
+2. **Consolidar tablero y PDF institucional:**
+   ```bash
+   python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py dashboard --log-dir /ruta/repo-privado/audit-log
+   ./dtic-reporte-pdf --log-dir /ruta/repo-privado/audit-log
+   ```
+3. **Evolucionar la herramienta (`v1.1`, `v1.2`...):** ejecuta `dtic-skill-evolve` sobre la telemetría acumulada para actualizar `detect_stack.sh` y `references/` en `audit-dtic`. Luego cada compañero actualiza sus skills en 1 comando:
+   ```bash
+   npx skills update
+   ```
+
+---
+
 <a id="catalogo"></a>
-## 🧩 6. Catálogo de las 7 skills y tecnologías soportadas
+## 🧩 7. Catálogo de las 7 skills y tecnologías soportadas
 
 | Skill | Rol en la suite | Definición |
 |---|---|---|
@@ -218,17 +258,18 @@ Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pd
 ---
 
 <a id="estructura"></a>
-## 🗂️ 7. Estructura de carpetas y confidencialidad
+## 🗂️ 8. Estructura de carpetas y confidencialidad
 
 ```text
 audit-dtic/
 ├── dtic-reporte-pdf                 # Ejecutable CLI para generar el PDF consolidado institucional
+├── dtic-enviar-pr                   # Ejecutable CLI para validar y enviar PR con tu telemetría JSON
 ├── README.md                        # Guía principal y manual de uso
 ├── .gitignore                       # Bloquea reports/*.md, *.pdf y *.json en Git
 ├── reports/                         # Reportes técnicos por sistema y PDFs generados (confidencial)
-├── audit-log/                       # Bitácora sanitizada y tablero estadístico
-│   ├── SCHEMA.md                    # Esquema JSON y reglas de sanitización
-│   ├── runs.jsonl                   # Registro append-only (1 línea JSON por corrida)
+├── audit-log/                       # Telemetría sanitizada y tablero estadístico
+│   ├── SCHEMA.md                    # Esquema JSON, flujo de PR y reglas de sanitización
+│   ├── runs/                        # 1 archivo JSON único por auditoría (cero conflictos de merge)
 │   └── DASHBOARD.md                 # Tablero actualizado automáticamente
 ├── .agents/skills/                  # Las 7 skills modulares dtic-*
 ├── vendor/skills-sh/                # Referencia aislada de las 3 skills top de skills.sh + ANALYSIS.md
@@ -236,12 +277,12 @@ audit-dtic/
 ```
 
 > [!WARNING]
-> **Regla de confidencialidad:** nunca subas a Git los archivos dentro de `reports/`. El archivo [`.gitignore`](./.gitignore) los excluye automáticamente, y [`log_audit_run.py`](./.agents/skills/dtic-security-audit/scripts/log_audit_run.py) rechaza con error cualquier intento de guardar URLs, IPs, contraseñas, tokens o bloques de código en `audit-log/runs.jsonl`.
+> **Regla de confidencialidad:** nunca subas a Git los archivos dentro de `reports/`. El archivo [`.gitignore`](./.gitignore) los excluye automáticamente, y [`log_audit_run.py`](./.agents/skills/dtic-security-audit/scripts/log_audit_run.py) rechaza con error cualquier intento de guardar URLs, IPs, contraseñas, tokens o bloques de código en `audit-log/runs/*.json`.
 
 ---
 
 <a id="roadmap"></a>
-## 🗺️ 8. Base metodológica y roadmap
+## 🗺️ 9. Base metodológica y roadmap
 
 - **Base metodológica:** las copias auditadas de las 3 skills más instaladas en `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y su análisis comparativo están documentados en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md).
 - **Próximas fases previstas:**

@@ -1,0 +1,45 @@
+{
+  "run_id": "8290db7d",
+  "timestamp": "2026-12-11T13:45:11-04:00",
+  "system_alias": "fixture-node-express-api",
+  "commit_sha": "fixture-v1",
+  "mode": "full-audit",
+  "pillars_executed": [
+    "exposed-urls",
+    "sqli",
+    "input-validation"
+  ],
+  "stacks_detected": [
+    "node"
+  ],
+  "frameworks_and_drivers": [
+    "Express",
+    "Sequelize",
+    "Zod"
+  ],
+  "unmatched_tech": [],
+  "findings_counts": {
+    "critical": 1,
+    "high": 2,
+    "medium": 0,
+    "low": 0,
+    "by_pillar": {
+      "exposed-urls": 1,
+      "input-validation": 1,
+      "sqli": 1
+    },
+    "cwe_counts": {
+      "CWE-639": 1,
+      "CWE-862": 1,
+      "CWE-89": 1,
+      "CWE-915": 1
+    }
+  },
+  "abstract_patterns_learned": [
+    "Rutas /api/admin/* registradas sin middleware requireRole junto a rutas autenticadas"
+  ],
+  "false_positives_filtered": [
+    "PATCH /api/me/profile usa esquema Zod y replacements parametrizados en Sequelize"
+  ],
+  "skill_gaps": []
+}

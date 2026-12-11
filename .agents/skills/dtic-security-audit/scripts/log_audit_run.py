@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-Logger determinista y agregador de bitácora para la Suite de Auditoría DTIC USFX.
-Usa únicamente la biblioteca estándar de Python 3.
+Logger determinista, validador y agregador de telemetría para la Suite de Auditoría DTIC USFX.
+Guarda 1 archivo JSON único por auditoría en `audit-log/runs/<fecha>_<alias>_<id>.json`
+para permitir flujos de Pull Request en equipo con cero conflictos de merge, manteniendo
+lectura retrocompatible con `audit-log/runs.jsonl`.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import json
 import os
 import re
 import sys
+import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +42,6 @@ def resolve_log_dir(explicit_dir: str | None) -> Path:
     if env_home:
         return (Path(env_home).expanduser() / "audit-log").resolve()
 
-    # Subir 4 niveles desde .agents/skills/dtic-security-audit/scripts/log_audit_run.py
     script_path = Path(os.path.realpath(__file__))
     repo_root = script_path.parents[4]
     candidate = repo_root / "audit-log"
@@ -50,6 +52,11 @@ def resolve_log_dir(explicit_dir: str | None) -> Path:
     if fallback.parent.is_dir():
         return fallback
     return candidate
+
+
+def slugify_alias(alias: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", alias.strip().lower()).strip("-")
+    return slug[:60] or "sistema"
 
 
 def check_forbidden_text(value: str, field_path: str) -> None:
@@ -120,6 +127,12 @@ def normalize_record(raw: Any) -> dict[str, Any]:
     elif not isinstance(timestamp, str):
         raise ValueError("'timestamp' debe ser una cadena ISO-8601.")
 
+    run_id = raw.get("run_id")
+    if not isinstance(run_id, str) or not re.match(r"^[a-zA-Z0-9_-]{6,32}$", run_id.strip()):
+        run_id = uuid.uuid4().hex[:8]
+    else:
+        run_id = run_id.strip()
+
     commit_sha = raw.get("commit_sha", "unknown")
     if not isinstance(commit_sha, str) or not commit_sha.strip():
         commit_sha = "unknown"
@@ -175,6 +188,7 @@ def normalize_record(raw: Any) -> dict[str, Any]:
     }
 
     return {
+        "run_id": run_id,
         "timestamp": timestamp,
         "system_alias": system_alias,
         "commit_sha": commit_sha,
@@ -190,19 +204,43 @@ def normalize_record(raw: Any) -> dict[str, Any]:
     }
 
 
-def load_runs(runs_file: Path) -> list[dict[str, Any]]:
-    if not runs_file.is_file():
-        return []
+def load_runs(log_dir: Path) -> list[dict[str, Any]]:
+    """Carga 1-archivo-por-corrida en `runs/*.json` y (retrocompatible) `runs.jsonl`."""
     records: list[dict[str, Any]] = []
-    with runs_file.open("r", encoding="utf-8") as fh:
-        for lineno, line in enumerate(fh, start=1):
-            stripped = line.strip()
-            if not stripped:
-                continue
+    seen_keys: set[tuple[str, ...]] = set()
+
+    def _add(rec: dict[str, Any]) -> None:
+        rid = str(rec.get("run_id", "")).strip()
+        key = ("id", rid) if rid else ("ts", str(rec.get("timestamp", "")), str(rec.get("system_alias", "")), str(rec.get("mode", "")))
+        if key not in seen_keys:
+            seen_keys.add(key)
+            records.append(rec)
+
+    runs_subdir = log_dir / "runs"
+    if runs_subdir.is_dir():
+        for jf in sorted(runs_subdir.glob("*.json")):
             try:
-                records.append(json.loads(stripped))
+                obj = json.loads(jf.read_text(encoding="utf-8"))
             except json.JSONDecodeError as exc:
-                raise ValueError(f"Línea {lineno} inválida en {runs_file}: {exc}") from exc
+                raise ValueError(f"JSON inválido en {jf}: {exc}") from exc
+            if isinstance(obj, dict):
+                _add(obj)
+
+    runs_jsonl = log_dir / "runs.jsonl"
+    if runs_jsonl.is_file():
+        with runs_jsonl.open("r", encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, start=1):
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                try:
+                    obj = json.loads(stripped)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Línea {lineno} inválida en {runs_jsonl}: {exc}") from exc
+                if isinstance(obj, dict):
+                    _add(obj)
+
+    records.sort(key=lambda r: (str(r.get("timestamp", "")), str(r.get("system_alias", ""))))
     return records
 
 
@@ -248,10 +286,9 @@ def build_candidates_summary(runs: list[dict[str, Any]], min_occ: int, include_s
 
 
 def generate_dashboard(log_dir: Path) -> Path:
-    runs_file = log_dir / "runs.jsonl"
     dashboard_file = log_dir / "DASHBOARD.md"
     log_dir.mkdir(parents=True, exist_ok=True)
-    runs = load_runs(runs_file)
+    runs = load_runs(log_dir)
 
     total_runs = len(runs)
     unique_systems = sorted({r.get("system_alias", "") for r in runs if r.get("system_alias")})
@@ -280,15 +317,15 @@ def generate_dashboard(log_dir: Path) -> Path:
     cand = build_candidates_summary(runs, min_occ=2, include_singletons=True)
 
     lines: list[str] = [
-        "# Tablero de Bitácora — Auditorías DTIC USFX",
+        "# Tablero de Telemetría — Auditorías DTIC USFX",
         "",
-        "> Generado automáticamente por `log_audit_run.py` a partir de `audit-log/runs.jsonl` (telemetría sanitizada).",
+        "> Generado automáticamente por `log_audit_run.py` a partir de `audit-log/runs/*.json` (telemetría sanitizada, 1 archivo por corrida para PRs sin conflictos).",
         "",
         "## 1. Métricas Generales",
         "",
         f"- **Auditorías registradas:** {total_runs}",
         f"- **Sistemas distintos:** {len(unique_systems)}",
-        f"- **Total hallazgos confirmados:** {total_findings} "
+        f"- **Total hallazgos acumulados:** {total_findings} "
         f"(Críticos: **{sev_totals['critical']}**, Altos: **{sev_totals['high']}**, "
         f"Medios: **{sev_totals['medium']}**, Bajos: **{sev_totals['low']}**)",
         "",
@@ -383,14 +420,48 @@ def cmd_record(args: argparse.Namespace) -> int:
         return 1
 
     log_dir = resolve_log_dir(args.log_dir)
-    log_dir.mkdir(parents=True, exist_ok=True)
-    runs_file = log_dir / "runs.jsonl"
+    runs_dir = log_dir / "runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
 
-    with runs_file.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    date_prefix = record["timestamp"][:10]
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_prefix):
+        date_prefix = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+    filename = f"{date_prefix}_{slugify_alias(record['system_alias'])}_{record['run_id']}.json"
+    out_file = runs_dir / filename
+    out_file.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    dashboard_file = generate_dashboard(log_dir)
-    print(f"Registro guardado en {runs_file} y tablero actualizado en {dashboard_file}.")
+    print(f"Registro sanitizado guardado en: {out_file}")
+    if not args.no_dashboard:
+        dashboard_file = generate_dashboard(log_dir)
+        print(f"Tablero actualizado en: {dashboard_file}")
+    print("Siguiente paso (enviar PR al repo privado de telemetría DTIC):")
+    print(f"  ./dtic-enviar-pr {out_file}")
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    target = Path(args.path).expanduser().resolve()
+    files: list[Path] = []
+    if target.is_file():
+        files = [target]
+    elif target.is_dir():
+        files = sorted(target.glob("*.json"))
+    else:
+        print(f"Error: no existe '{target}'.", file=sys.stderr)
+        return 1
+
+    if not files:
+        print(f"Error: no se encontraron archivos .json en '{target}'.", file=sys.stderr)
+        return 1
+
+    for fpath in files:
+        try:
+            obj = json.loads(fpath.read_text(encoding="utf-8"))
+            normalize_record(obj)
+        except (json.JSONDecodeError, ValueError) as exc:
+            print(f"FALLO en {fpath.name}: {exc}", file=sys.stderr)
+            return 1
+    print(f"VALIDACIÓN OK: {len(files)} archivo(s) sanitizado(s) y conforme(s) al esquema.")
     return 0
 
 
@@ -403,14 +474,14 @@ def cmd_dashboard(args: argparse.Namespace) -> int:
 
 def cmd_candidates(args: argparse.Namespace) -> int:
     log_dir = resolve_log_dir(args.log_dir)
-    runs = load_runs(log_dir / "runs.jsonl")
+    runs = load_runs(log_dir)
     summary = build_candidates_summary(runs, min_occ=args.min_occurrences, include_singletons=args.include_singletons)
 
     if args.format == "json":
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0
 
-    print(f"# Candidatos de Mejora DTIC (`{log_dir / 'runs.jsonl'}`)")
+    print(f"# Candidatos de Mejora DTIC (`{log_dir / 'runs'}`)")
     print(f"- Ejecuciones totales: {summary['total_runs']} | Sistemas únicos: {summary['unique_systems']} | Umbral mínimo: {summary['min_occurrences']}")
     print("")
     for cat, entries in summary["categories"].items():
@@ -426,21 +497,25 @@ def cmd_candidates(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Bitácora sanitizada de auditorías DTIC USFX")
+    parser = argparse.ArgumentParser(description="Telemetría sanitizada de auditorías DTIC USFX (1 archivo JSON por corrida)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_rec = sub.add_parser("record", help="Valida, sanitiza y registra una corrida en runs.jsonl")
-    p_rec.add_argument("--log-dir", help="Directorio destino de la bitácora")
+    p_rec = sub.add_parser("record", help="Valida, sanitiza y guarda un archivo único en audit-log/runs/*.json")
+    p_rec.add_argument("--log-dir", help="Directorio destino de la telemetría (default: DTIC_AUDIT_HOME/audit-log)")
+    p_rec.add_argument("--no-dashboard", action="store_true", help="No regenerar DASHBOARD.md (útil para PRs limpios)")
     src = p_rec.add_mutually_exclusive_group(required=True)
     src.add_argument("--stdin", action="store_true", help="Leer JSON desde stdin")
     src.add_argument("--file", help="Leer JSON desde archivo")
     src.add_argument("--json", help="Cadena JSON directa")
 
-    p_dash = sub.add_parser("dashboard", help="Regenera DASHBOARD.md desde runs.jsonl")
-    p_dash.add_argument("--log-dir", help="Directorio de la bitácora")
+    p_val = sub.add_parser("validate", help="Valida esquema y sanitización de uno o varios archivos .json (para PRs/CI)")
+    p_val.add_argument("path", help="Archivo .json o carpeta audit-log/runs/")
+
+    p_dash = sub.add_parser("dashboard", help="Regenera DASHBOARD.md desde runs/*.json (y runs.jsonl legado)")
+    p_dash.add_argument("--log-dir", help="Directorio de telemetría")
 
     p_cand = sub.add_parser("candidates", help="Lista candidatos agregados para dtic-skill-evolve")
-    p_cand.add_argument("--log-dir", help="Directorio de la bitácora")
+    p_cand.add_argument("--log-dir", help="Directorio de telemetría")
     p_cand.add_argument("--min-occurrences", type=int, default=2, help="Ocurrencias mínimas (default: 2)")
     p_cand.add_argument("--include-singletons", action="store_true", help="Incluir ítems con 1 ocurrencia")
     p_cand.add_argument("--format", choices=["md", "json"], default="md", help="Formato de salida")
@@ -448,6 +523,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == "record":
         return cmd_record(args)
+    if args.command == "validate":
+        return cmd_validate(args)
     if args.command == "dashboard":
         return cmd_dashboard(args)
     if args.command == "candidates":

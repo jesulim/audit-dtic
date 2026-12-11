@@ -24,7 +24,8 @@ Punto de entrada único para auditar cualquier repositorio de la **DTIC – USFX
 ### Fase 1 — Reconocimiento y Perfilado (`dtic-repo-recon`)
 1. Activa/aplica [dtic-repo-recon](../dtic-repo-recon/SKILL.md) ejecutando:
    ```bash
-   bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh <ruta_del_repositorio>
+   python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py <ruta_del_repositorio>
+   # (en Windows PowerShell puedes usar `python`, o `bash .../detect_stack.sh` en Linux/macOS)
    ```
 2. Confirma por lectura rápida los actores/roles, middlewares globales, puntos de entrada HTTP y exclusiones legítimas (`tests/`, migraciones fuera de webroot).
 3. Determina exactamente qué guías `references/<stack>.md` aplican al repositorio.
@@ -82,11 +83,19 @@ EOF
 
 - **Regla estricta:** nunca incluyas URLs (`http://`/`https://`), IPs, credenciales, tokens ni fragmentos de código en el JSON; solo conteos, nombres abstractos de tecnologías no detectadas (`unmatched_tech`), falsos positivos filtrados y brechas (`skill_gaps`).
 - Verifica que el comando termine con código `0`.
-- **Aviso obligatorio al finalizar la auditoría:** incluye siempre al cierre de tu respuesta al desarrollador la ruta exacta del archivo `.json` generado y el comando listo para enviar su Pull Request al repositorio privado vinculado (`https://github.com/jesulim/dtic-audit-telemetry.git`) mediante [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh):
-  ```bash
-  # Desde audit-dtic:
-  ./dtic-enviar-pr <ruta_al_archivo_json>
-  # O desde cualquier proyecto donde instalaste la skill con npx skills add:
-  bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh <ruta_al_archivo_json>
-  # (agrega --dry-run para validar y previsualizar los pasos sin ejecutar push)
-  ```
+
+## Contrato de Respuesta Obligatoria al Usuario (No Resumir en Exceso)
+
+**Nunca** respondas únicamente con 2 líneas y enlaces a archivos. Al finalizar la auditoría, entrega **siempre** directamente en el chat estos 5 bloques:
+
+1. **Resumen Ejecutivo y Matriz de Hallazgos** (`Crítico / Alto / Medio / Bajo` × los 3 pilares).
+2. **Listado completo de hallazgos Críticos y Altos** en una tabla (`ID`, `Severidad`, `Pilar`, `Archivo:Línea`, `Resumen y Remediación`) directamente visible en la respuesta.
+3. **Rutas completas en texto plano** (copiables, sin depender solo de enlaces `file://` que pueden bloquearse en Windows) del informe `reports/<sistema>-<YYYY-MM-DD>.md` y del registro `audit-log/runs/<archivo>.json`.
+4. **Advertencia de higiene Git:** recuerda explícitamente al desarrollador **NO subir** `reports/` ni `audit-log/` al repositorio Git del proyecto auditado (y sugiere agregarlos a su `.gitignore` local si aún no están).
+5. **Oferta directa y comando de PR a `dtic-audit-telemetry`:** pregunta explícitamente *"¿Deseas que envíe ahora tu telemetría sanitizada como Pull Request a `https://github.com/jesulim/dtic-audit-telemetry.git`?"* y muestra el comando multiplataforma listo para copiar usando [submit_telemetry_pr.py](./scripts/submit_telemetry_pr.py) (y su wrapper [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh)):
+   ```bash
+   # Windows (PowerShell / CMD) o Linux / macOS:
+   python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py <ruta_al_archivo_json>
+   # O desde la raíz de audit-dtic:
+   ./dtic-enviar-pr <ruta_al_archivo_json>
+   ```

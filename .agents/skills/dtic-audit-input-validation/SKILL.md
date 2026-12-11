@@ -12,7 +12,7 @@ Skill especializada en auditar la validación de entradas en la frontera del ser
 ## Regla 0 — Reconocimiento Previo Obligatorio
 
 1. Verifica si ya existe un **Perfil del Repositorio** generado por `dtic-repo-recon`.
-2. **Si no existe**, ejecuta primero `bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh <ruta_repo>` para localizar los puntos de entrada y librerías de validación del proyecto.
+2. **Si no existe**, ejecuta primero `python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py <ruta_repo>` (en Windows `python ...`) para localizar los puntos de entrada y librerías de validación del proyecto.
 3. **Carga progresiva:** lee **únicamente** las guías del stack detectado:
    - PHP / Laravel / CodeIgniter / Symfony / nativo → [references/php.md](./references/php.md)
    - Node.js / Express / NestJS / Next.js → [references/node.md](./references/node.md)

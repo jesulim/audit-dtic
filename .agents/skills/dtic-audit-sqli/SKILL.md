@@ -12,7 +12,7 @@ Skill especializada en identificar inyecciones SQL en código fuente mediante tr
 ## Regla 0 — Reconocimiento Previo Obligatorio
 
 1. Verifica si ya existe un **Perfil del Repositorio** generado por `dtic-repo-recon`.
-2. **Si no existe**, ejecuta primero `bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh <ruta_repo>` para identificar los drivers y ORMs reales.
+2. **Si no existe**, ejecuta primero `python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py <ruta_repo>` (en Windows `python ...`) para identificar los drivers y ORMs reales.
 3. **Carga progresiva:** lee **únicamente** las guías del stack detectado:
    - PHP / Laravel / CodeIgniter / Symfony / nativo → [references/php.md](./references/php.md)
    - Node.js / Sequelize / Prisma / TypeORM / pg / mysql2 → [references/node.md](./references/node.md)

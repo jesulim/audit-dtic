@@ -44,14 +44,7 @@ def resolve_log_dir(explicit_dir: str | None) -> Path:
 
     script_path = Path(os.path.realpath(__file__))
     repo_root = script_path.parents[4]
-    candidate = repo_root / "audit-log"
-    if (repo_root / ".agents" / "skills" / "dtic-security-audit").is_dir():
-        return candidate
-
-    fallback = Path("/home/jesulim/audit-dtic/audit-log")
-    if fallback.parent.is_dir():
-        return fallback
-    return candidate
+    return repo_root / "audit-log"
 
 
 def slugify_alias(alias: str) -> str:
@@ -438,9 +431,10 @@ def cmd_record(args: argparse.Namespace) -> int:
     repo_root = script_dir.parents[3]
     root_cmd = repo_root / "dtic-enviar-pr"
     if root_cmd.is_file():
-        pr_cmd = f"./dtic-enviar-pr {out_file}"
+        pr_cmd = f'./dtic-enviar-pr "{out_file}"'
     else:
-        pr_cmd = f"bash {script_dir / 'submit_telemetry_pr.sh'} {out_file}"
+        pr_script = script_dir / "submit_telemetry_pr.py"
+        pr_cmd = f'python "{pr_script}" "{out_file}"'
     print("Siguiente paso (enviar PR al repo privado https://github.com/jesulim/dtic-audit-telemetry.git):")
     print(f"  {pr_cmd}")
     return 0

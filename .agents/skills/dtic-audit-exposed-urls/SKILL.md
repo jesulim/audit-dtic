@@ -12,7 +12,7 @@ Skill especializada en detectar exposición de rutas, fallos de control de acces
 ## Regla 0 — Reconocimiento Previo Obligatorio
 
 1. Verifica si ya existe un **Perfil del Repositorio** generado por `dtic-repo-recon`.
-2. **Si no existe**, ejecuta primero `bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh <ruta_repo>` y confirma los puntos de entrada y middlewares globales antes de cazar vulnerabilidades.
+2. **Si no existe**, ejecuta primero `python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py <ruta_repo>` (en Windows `python ...`) y confirma los puntos de entrada y middlewares globales antes de cazar vulnerabilidades.
 3. **Carga progresiva:** lee **únicamente** las referencias que correspondan al stack detectado:
    - PHP / Laravel / CodeIgniter / Symfony / nativo → [references/php.md](./references/php.md)
    - Node.js / Express / NestJS / Next.js / Fastify → [references/node.md](./references/node.md)

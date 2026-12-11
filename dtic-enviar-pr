@@ -3,4 +3,4 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec bash "$SCRIPT_DIR/.agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh" "$@"
+exec python3 "$SCRIPT_DIR/.agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py" "$@"

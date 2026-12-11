@@ -17,13 +17,14 @@ Skill obligatoria de **Paso 1** (basada en la metodología de reconocimiento y m
 ## Procedimiento Obligatorio
 
 ### Paso 1: Ejecutar el script determinista de detección
-Ejecuta el script auxiliar sobre la raíz del repositorio objetivo:
+Ejecuta el script multiplataforma (Windows / Linux / macOS) sobre la raíz del repositorio objetivo:
 
 ```bash
-bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh <ruta_del_repositorio>
+python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py <ruta_del_repositorio>
+# (en Windows PowerShell puedes usar `python`, y en Linux/macOS también está disponible `detect_stack.sh`)
 ```
 
-> Si ejecutas desde otro repositorio donde copiaste esta skill, ajusta la ruta relativa a `./scripts/detect_stack.sh` dentro del directorio de `dtic-repo-recon`.
+> Si ejecutas desde otro repositorio donde instalaste esta skill, ajusta la ruta relativa a `./scripts/detect_stack.py` dentro del directorio de `dtic-repo-recon`.
 
 ### Paso 2: Validar límites de confianza y contexto real
 Complementa la salida del script inspeccionando brevemente (solo lectura) los puntos clave detectados:
@@ -35,7 +36,7 @@ Complementa la salida del script inspeccionando brevemente (solo lectura) los pu
 
 ### Paso 3: Emitir el Perfil del Repositorio
 
-Devuelve exactamente el bloque **Perfil del Repositorio** generado por [detect_stack.sh](./scripts/detect_stack.sh) enriquecido con una sección breve adicional:
+Devuelve exactamente el bloque **Perfil del Repositorio** generado por [detect_stack.py](./scripts/detect_stack.py) (o [detect_stack.sh](./scripts/detect_stack.sh)) enriquecido con una sección breve adicional:
 
 ```markdown
 ## 9. Fronteras de Confianza y Alcance (Confirmado por Lectura)

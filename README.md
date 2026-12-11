@@ -77,9 +77,9 @@ git clone https://github.com/jesulim/audit-dtic.git
 cd audit-dtic
 ```
 
-**Requisitos del sistema (todos estándar en Linux):**
-- **Básicos:** `bash`, `python3` (biblioteca estándar) y `git`.
-- **Opcionales para mayor velocidad:** `ripgrep` (`rg`) y `semgrep` (si no están instalados, la suite usa `grep` y búsqueda guiada automáticamente).
+**Requisitos del sistema (Windows PowerShell/Laragon/XAMPP, Linux y macOS):**
+- **Básicos:** `python3` / `python` (biblioteca estándar) y `git`. En Linux/macOS también incluye `bash`.
+- **Opcionales para mayor velocidad:** `ripgrep` (`rg`) y `semgrep` (si no están instalados, la suite usa búsqueda nativa en Python/`grep` automáticamente).
 - **Para generar el PDF (`./dtic-reporte-pdf`):** `pycairo` y `PangoCairo` (`python-cairo` y `python-gobject` en Arch/Manjaro, o `python3-cairo` y `python3-gi` en Ubuntu/Debian) junto con fuentes `Noto Sans` o `Liberation Sans`.
 
 ### Opción C — Instalación manual / offline *(Sin acceso a internet)*
@@ -158,10 +158,11 @@ Pide al agente desde la raíz de `audit-dtic` (o dentro del proyecto destino si 
 - **Solo validación de entrada y archivos:** *"Ejecuta `dtic-audit-input-validation` sobre `/ruta/al/sistema`."*
 
 ### 5.3 Radiografía rápida de tecnologías (solo terminal)
-Si solo quieres inventariar lenguajes, frameworks, drivers SQL, rutas y archivos sensibles en segundos:
+Si solo quieres inventariar lenguajes, frameworks, drivers SQL, rutas y archivos sensibles en segundos (funciona en **Windows PowerShell, Linux y macOS**):
 
 ```bash
-bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh /ruta/al/repositorio
+python3 .agents/skills/dtic-repo-recon/scripts/detect_stack.py /ruta/al/repositorio
+# (en Windows usa `python`, y en Linux/macOS también puedes usar `bash .../detect_stack.sh`)
 ```
 
 ### 5.4 Generar el Reporte Consolidado Institucional en PDF (`./dtic-reporte-pdf`)
@@ -207,18 +208,21 @@ Cuando cada integrante de la DTIC instala las skills en su propio proyecto, cada
 
 ### Flujo para cada desarrollador (después de auditar su sistema)
 
-Al terminar `dtic-security-audit`, la Fase 5 guarda el archivo `.json` sanitizado y te indica el comando exacto para enviarlo por Pull Request a `https://github.com/jesulim/dtic-audit-telemetry.git` (sin tener que configurar rutas manualmente):
+Al terminar `dtic-security-audit`, el agente te mostrará el resumen de hallazgos directo en el chat, guardará el informe completo en `reports/` y generará un `.json` sanitizado listo para enviarse por Pull Request a `https://github.com/jesulim/dtic-audit-telemetry.git`:
 
 ```bash
-# Desde audit-dtic (clona temporalmente el repo privado, crea rama telemetry/..., sube SOLO tu JSON y abre el PR):
+# Desde cualquier proyecto (Windows PowerShell/CMD, Linux o macOS) donde instalaste vía `npx skills add`:
+python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py
+
+# O desde la raíz de audit-dtic (Linux/macOS):
 ./dtic-enviar-pr
 
-# Si instalaste las skills dentro de otro proyecto vía `npx skills add`:
-bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh
-
 # Modo vista previa (valida y muestra los pasos sin clonar ni hacer push):
-./dtic-enviar-pr --dry-run
+python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py --dry-run
 ```
+
+> [!WARNING]
+> **Higiene Git en tu proyecto auditado:** cuando corres la auditoría dentro del repositorio de un sistema real (por ejemplo `sunivertramites`), **no subas** las carpetas locales `reports/` ni `audit-log/` al Git de ese proyecto (agrégalas a su `.gitignore` o bórralas después de enviar tu PR de telemetría).
 
 *(Si ya tienes clonado localmente `dtic-audit-telemetry`, puedes reutilizarlo con `--repo /ruta/a/dtic-audit-telemetry` o `export DTIC_TELEMETRY_REPO=/ruta/a/dtic-audit-telemetry`; si usas SSH en GitHub, configura `export DTIC_TELEMETRY_REMOTE=git@github.com:jesulim/dtic-audit-telemetry.git`).*
 

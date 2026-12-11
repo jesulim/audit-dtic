@@ -1,217 +1,250 @@
-# Sistema de Auditoría de Seguridad DTIC – USFX
+# 🛡️ Suite de Auditoría de Seguridad DTIC – USFX
 
-Suite modular de análisis estático y seguimiento institucional diseñada para auditar los **repositorios de código fuente** de los sistemas de la **DTIC – USFX**, medir el avance de correcciones a lo largo del tiempo y generar informes técnicos y ejecutivos en PDF.
+> **Auditoría estática de código fuente, bitácora institucional sanitizada y reportes ejecutivos en PDF A4 para los sistemas de la DTIC – USFX.**
 
----
-
-## 1. ¿Qué hace este sistema? (Descripción Global)
-
-Este proyecto funciona como un **auditor de seguridad automatizado y pasivo** para código fuente. No ataca servidores en producción ni modifica el código de los sistemas auditados: lee los repositorios localmente, identifica vulnerabilidades reales con evidencia exacta (`archivo:línea`) y registra estadísticas sanitizadas para mejorar continuamente.
-
-### ¿Qué busca exactamente? (Los 3 pilares prioritarios DTIC)
-
-1. **URLs y Recursos Expuestos (`dtic-audit-exposed-urls`)**
-   - Rutas o endpoints sin inicio de sesión ni verificación de rol (por ejemplo, paneles administrativos o exportaciones masivas accesibles sin permiso).
-   - Fallos de control de acceso por identificador (**IDOR**): pantallas donde un usuario autenticado puede ver o modificar datos de otro cambiando un `?id=` o `/123`.
-   - Archivos sensibles o configuraciones inseguras dentro del repositorio: `.env`, respaldos `.sql`/`.bak`/`.zip`, `phpinfo()`, Swagger/Actuator/Debugbar expuestos, listado de directorios (`Options +Indexes`, `autoindex on`) o CORS abierto.
-2. **SQL Injection (`dtic-audit-sqli`)**
-   - Consultas SQL armadas concatenando o interpolando variables en drivers nativos (`mysqli`, `PDO`, `pg`, `mysql2`, `JDBC`, `SqlCommand`, `psycopg2`, `sqlite3`).
-   - Métodos *raw* inseguros en ORMs (`DB::raw`, `whereRaw`, `sequelize.query`, `$queryRawUnsafe`, `FromSqlRaw`, `.raw()`, `text()`).
-   - Cláusulas dinámicas que no admiten placeholders (`ORDER BY`, nombres de columna/tabla, listas `IN (...)`) y procedimientos almacenados con SQL dinámico.
-   - Trazado obligatorio **Origen → Destino (*Source → Sink*)** para evitar falsos positivos en código que sí usa consultas preparadas.
-3. **Validación de Datos de Entrada (`dtic-audit-input-validation`)**
-   - Entradas confiando solo en validaciones HTML/JavaScript del navegador, sin validar tipo, formato, rango ni límites de paginación (`limit` / `per_page`) en el servidor.
-   - **Mass Assignment / Over-posting:** pasar todo `$_POST`, `$request->all()` o `req.body` directo a modelos de base de datos permitiendo alterar roles o estados.
-   - **Subida insegura de archivos y Path Traversal:** falta de lista blanca de extensiones, confiar en el `Content-Type` del navegador sin validar el tipo real, falta de límite de tamaño o guardar archivos dentro de carpetas web ejecutables, además de rutas manipulables con `../`.
-   - Entradas sin sanitizar que llegan a *sinks* críticos: **XSS**, **Command Injection**, **Open Redirect** y **SSRF**.
-
-### ¿Qué entregables produce?
-
-- **Para desarrolladores:** informe técnico detallado por sistema en Markdown (`reports/<sistema>-<fecha>.md`) con evidencia, impacto y el código exacto corregido.
-- **Para mejora continua:** bitácora automática y sanitizada (`audit-log/runs.jsonl` + `audit-log/DASHBOARD.md`) sin secretos, URLs ni código vulnerable.
-- **Para Jefatura / Autoridades:** **reporte consolidado de avance institucional en PDF** (`./dtic-reporte-pdf`), con semáforo de riesgo, gráficos, tabla comparativa por sistema y tendencia de cierre.
+[![DTIC USFX](https://img.shields.io/badge/Institución-DTIC%20USFX-991B1B?style=for-the-badge)](./README.md)
+[![Modo](https://img.shields.io/badge/Análisis-100%25%20Pasivo-15803D?style=for-the-badge)](#que-es)
+[![Skills](https://img.shields.io/badge/Skills%20Modulares-7%20Especializadas-1D4ED8?style=for-the-badge)](#catalogo)
+[![Reportes](https://img.shields.io/badge/Salidas-MD%20%2B%20PDF%20A4-D97706?style=for-the-badge)](#guia-de-uso)
+[![Agentes](https://img.shields.io/badge/Compatible-Antigravity%20%7C%20Claude%20%7C%20Cursor%20%7C%20Codex-334155?style=for-the-badge)](#instalacion)
 
 ---
 
-## 2. ¿Cómo funciona de principio a fin?
+## 📑 Índice
 
-Cada auditoría completa sigue un flujo fijo de **5 fases** (inspirado en las 3 skills de auditoría más utilizadas de `skills.sh`, analizadas en [vendor/skills-sh/ANALYSIS.md](./vendor/skills-sh/ANALYSIS.md)):
+1. [🎯 ¿Qué es y qué hace este sistema?](#que-es)
+2. [📦 Cómo instalar las skills](#instalacion)
+3. [⚡ Inicio rápido en 3 pasos](#inicio-rapido)
+4. [🧠 Cómo funciona por dentro (Diagrama)](#como-funciona)
+5. [🛠️ Guía de uso paso a paso](#guia-de-uso)
+6. [🧩 Catálogo de las 7 skills y tecnologías soportadas](#catalogo)
+7. [🗂️ Estructura de carpetas y confidencialidad](#estructura)
+8. [🗺️ Base metodológica y roadmap](#roadmap)
 
-```text
-  [ Repositorio del Sistema ]
-              │
-              ▼
-  Fase 1: Reconocimiento obligatorio (dtic-repo-recon)
-     └─► detect_stack.sh detecta lenguajes, frameworks, ORMs, rutas y configs web.
-              │
-              ▼
-  Fase 2: Auditoría de los 3 pilares (cargando solo guías del stack detectado)
-     ├─► URLs Expuestas        (dtic-audit-exposed-urls)
-     ├─► SQL Injection         (dtic-audit-sqli)
-     └─► Validación de Entrada (dtic-audit-input-validation)
-              │
-              ▼
-  Fase 3: Verificación, deduplicación y filtro anti-falsos positivos
-              │
-              ├──► Fase 4: Informe técnico confidencial ─► reports/<sistema>-<fecha>.md (ignorado en Git)
-              │
-              └──► Fase 5: Bitácora automática sanitizada ─► audit-log/runs.jsonl + DASHBOARD.md
-                                                                    │
-                                                                    ▼
-                                                    [ ./dtic-reporte-pdf ] ─► PDF Ejecutivo A4
+---
+
+<a id="que-es"></a>
+## 🎯 1. ¿Qué es y qué hace este sistema?
+
+Este proyecto convierte a tu agente de código en un **auditor de seguridad estandarizado** para los repositorios de la **DTIC – USFX**. Revisa el código fuente en tu equipo, detecta fallos reales con su ubicación exacta (`archivo:línea`) y genera tanto informes técnicos para desarrolladores como reportes ejecutivos consolidados en PDF para Jefatura.
+
+> [!IMPORTANT]
+> **Análisis 100% pasivo y seguro:** el sistema **nunca** ataca ni sondea servidores en producción, **no** ejecuta código del proyecto auditado y **no** modifica tus repositorios. Todo ocurre leyendo archivos locales de forma controlada.
+
+### Los 3 vectores prioritarios que audita
+
+| Vector | Qué revisa | Ejemplos concretos que detecta |
+|---|---|---|
+| 🔴 **URLs y Recursos Expuestos** | Rutas públicas indebidas, permisos faltantes y archivos sensibles | Endpoints `/admin/*` sin sesión o rol, **IDOR** (`?id_estudiante=123` sin verificar dueño), archivos `.env`, dumps `.sql`/`.bak`/`.zip` en `public/`, `Options +Indexes` en `.htaccess`, `autoindex on` en Nginx, Swagger/Actuator expuestos. |
+| 🟠 **SQL Injection (SQLi)** | Consultas dinámicas manipulables por el usuario | Concatenación en `mysqli_query`, `PDO::query`, `JDBC`, `SqlCommand`; escapes inseguros de ORM (`DB::raw`, `whereRaw`, `sequelize.query`, `$queryRawUnsafe`, `FromSqlRaw`, `.raw()`); cláusulas `ORDER BY` o `IN (...)` sin lista blanca. |
+| 🟡 **Validación de Datos de Entrada** | Datos externos sin control estricto en el servidor | Validación solo en HTML/JS, paginación sin límite (`?limit=999999`), **Mass Assignment** (`$request->all()`, `req.body` directo a ORM), subida de archivos sin tipo MIME real ni límite, **Path Traversal** (`../`), XSS, Command Injection, Open Redirect y SSRF. |
+
+### Los 3 entregables del sistema
+
+- 📝 **Informe técnico confidencial (`reports/<sistema>-<fecha>.md`):** para el equipo de desarrollo, con flujo `Origen → Destino`, fragmento vulnerable, impacto y código corregido listo para aplicar.
+- 📊 **Bitácora institucional sanitizada (`audit-log/runs.jsonl` y `DASHBOARD.md`):** historial automático sin secretos ni código sensible que mide qué tecnologías y fallos se repiten en la DTIC.
+- 📄 **Reporte consolidado de avance en PDF (`./dtic-reporte-pdf`):** documento ejecutivo A4 con semáforo de riesgo, gráficos vectoriales, tabla comparativa por sistema (Antes vs. Después) y plan de acción.
+
+---
+
+<a id="instalacion"></a>
+## 📦 2. Cómo instalar las skills
+
+Elige la forma de instalación según cómo vayas a trabajar:
+
+### Opción A — Instalar con `npx skills` desde GitHub *(Recomendado para usar en otros proyectos)*
+
+Compatible con **Antigravity, Claude Code, Cursor, Codex, GitHub Copilot y Windsurf**:
+
+```bash
+# 1. Instalar todas las skills DTIC en el proyecto actual (.agents/skills/)
+npx skills add https://github.com/jesulim/audit-dtic
+
+# 2. O instalarlas de forma global en tu máquina (disponibles en cualquier carpeta)
+npx skills add https://github.com/jesulim/audit-dtic -g
+
+# 3. O instalar únicamente el orquestador principal
+npx skills add https://github.com/jesulim/audit-dtic --skill dtic-security-audit
 ```
 
-> **Garantía de seguridad y confidencialidad:**
-> - **100% pasivo:** solo lee código fuente local; nunca envía peticiones ni pruebas contra servidores en vivo.
-> - **Separación estricta:** los detalles explotables viven en `reports/` (bloqueado por [`.gitignore`](./.gitignore)), mientras que `audit-log/runs.jsonl` valida y rechaza automáticamente cualquier URL, IP, contraseña, token o bloque de código antes de guardar.
+### Opción B — Clonar la suite completa *(Recomendado para centralizar bitácora y generar PDF)*
+
+Si vas a auditar varios sistemas de la DTIC y emitir reportes consolidados en PDF desde un centro único:
+
+```bash
+git clone https://github.com/jesulim/audit-dtic.git
+cd audit-dtic
+```
+
+**Requisitos del sistema (todos estándar en Linux):**
+- **Básicos:** `bash`, `python3` (biblioteca estándar) y `git`.
+- **Opcionales para mayor velocidad:** `ripgrep` (`rg`) y `semgrep` (si no están instalados, la suite usa `grep` y búsqueda guiada automáticamente).
+- **Para generar el PDF (`./dtic-reporte-pdf`):** `pycairo` y `PangoCairo` (`python-cairo` y `python-gobject` en Arch/Manjaro, o `python3-cairo` y `python3-gi` en Ubuntu/Debian) junto con fuentes `Noto Sans` o `Liberation Sans`.
+
+### Opción C — Instalación manual / offline *(Sin acceso a internet)*
+
+Si necesitas llevar las skills a un repositorio en una red aislada:
+
+```bash
+mkdir -p /ruta/al/sistema/.agents/skills
+cp -r /ruta/a/audit-dtic/.agents/skills/dtic-* /ruta/al/sistema/.agents/skills/
+```
+
+> [!TIP]
+> **Centraliza toda la bitácora en un solo lugar:** cuando ejecutes las skills copiadas dentro de otros repositorios, define la variable de entorno `export DTIC_AUDIT_HOME=/ruta/a/audit-dtic`. Así todas las auditorías seguirán alimentando el mismo `audit-log/runs.jsonl` para tu PDF consolidado.
 
 ---
 
-## 3. Instrucciones de Uso Paso a Paso
+<a id="inicio-rapido"></a>
+## ⚡ 3. Inicio rápido en 3 pasos
 
-### Escenario 1: Auditar un sistema completo
-
-**Opción A — Directo desde este workspace (`audit-dtic`)**
-1. Ten clonado el repositorio del sistema en tu máquina (por ejemplo `/home/jesulim/proyectos/siga-kardex`).
-2. Pide al agente en el chat:
-   > *"Ejecuta `dtic-security-audit` sobre el repositorio `/home/jesulim/proyectos/siga-kardex` usando el alias `siga-kardex` y guarda el informe técnico en `reports/`."*
-3. El sistema ejecutará automáticamente el reconocimiento de stack, auditará los 3 pilares, generará `reports/siga-kardex-YYYY-MM-DD.md` y registrará la corrida en `audit-log/runs.jsonl`.
-
-**Opción B — Trabajando dentro de la carpeta del otro repositorio**
-1. Copia las skills DTIC al repositorio objetivo:
+1. **Audita un sistema** pidiéndole a tu agente:
+   > *"Ejecuta `dtic-security-audit` sobre `/ruta/al/repositorio-sistema` usando el alias `siga-kardex` y guarda el informe en `reports/`."*
+2. **Revisa el avance acumulado** en [`audit-log/DASHBOARD.md`](./audit-log/DASHBOARD.md).
+3. **Genera el informe ejecutivo en PDF** con un solo comando:
    ```bash
-   mkdir -p /ruta/al/sistema/.agents/skills
-   cp -r /home/jesulim/audit-dtic/.agents/skills/dtic-* /ruta/al/sistema/.agents/skills/
+   ./dtic-reporte-pdf
    ```
-2. Exporta la variable `DTIC_AUDIT_HOME` para que todas las auditorías sigan alimentando la misma bitácora central:
-   ```bash
-   export DTIC_AUDIT_HOME=/home/jesulim/audit-dtic
-   ```
-3. Abre ese repositorio con tu agente y pide:
-   > *"Ejecuta `dtic-security-audit` sobre este repositorio con el alias `<nombre-sistema>`."*
 
 ---
 
-### Escenario 2: Auditar solo un vector específico
+<a id="como-funciona"></a>
+## 🧠 4. Cómo funciona por dentro
 
-Si solo necesitas revisar un punto concreto en un sistema (por ejemplo, revisar únicamente inyecciones SQL):
-- Solo URLs expuestas / IDOR: *"Ejecuta `dtic-audit-exposed-urls` sobre `/ruta/al/sistema`."*
-- Solo SQL Injection: *"Ejecuta `dtic-audit-sqli` sobre `/ruta/al/sistema`."*
-- Solo validación de entrada / subida de archivos: *"Ejecuta `dtic-audit-input-validation` sobre `/ruta/al/sistema`."*
+Toda auditoría completa pasa primero por **reconocimiento determinista** (`detect_stack.sh`) y carga únicamente las guías del stack detectado para ahorrar contexto y evitar ruido:
 
-*(Nota: si no existe un perfil previo del repositorio, cualquiera de las 3 skills ejecutará primero `dtic-repo-recon` automáticamente).*
+```mermaid
+flowchart TD
+    R["Repositorio del Sistema"] --> F1["Fase 1: dtic-repo-recon · detect_stack.sh"]
+    F1 --> F2A["Pilar 1: URLs Expuestas"]
+    F1 --> F2B["Pilar 2: SQL Injection"]
+    F1 --> F2C["Pilar 3: Validación de Entrada"]
+    F2A --> F3["Fase 3: Verificación Source -> Sink y Anti-Falsos Positivos"]
+    F2B --> F3
+    F2C --> F3
+    F3 --> F4["Fase 4: Informe Confidencial · reports/sistema-fecha.md"]
+    F3 --> F5["Fase 5: Bitácora Sanitizada · audit-log/runs.jsonl"]
+    F5 --> PDF["./dtic-reporte-pdf · Informe Consolidado PDF A4"]
+    F5 --> EVO["dtic-skill-evolve · Mejora Continua por Lotes"]
+
+    classDef dark fill:#0F172A,stroke:#991B1B,color:#FFFFFF,stroke-width:2px;
+    classDef blue fill:#EFF6FF,stroke:#1D4ED8,color:#1E3A8A,stroke-width:1.5px;
+    classDef red fill:#FEF2F2,stroke:#B91C1C,color:#7F1D1D,stroke-width:1.5px;
+    classDef green fill:#F0FDF4,stroke:#15803D,color:#14532D,stroke-width:1.5px;
+    classDef amber fill:#FFFBEB,stroke:#D97706,color:#78350F,stroke-width:1.5px;
+
+    class R,F1 dark;
+    class F2A,F2B,F2C blue;
+    class F3 amber;
+    class F4 red;
+    class F5,PDF,EVO green;
+```
 
 ---
 
-### Escenario 3: Solo identificar qué tecnologías usa un repositorio
+<a id="guia-de-uso"></a>
+## 🛠️ 5. Guía de uso paso a paso
 
-Puedes correr el script de reconocimiento directamente desde la terminal sin usar el agente:
+### 5.1 Auditar un sistema completo (`dtic-security-audit`)
+Pide al agente desde la raíz de `audit-dtic` (o dentro del proyecto destino si ya instalaste las skills):
+
+> *"Ejecuta `dtic-security-audit` sobre `/home/usuario/proyectos/sistema-academico` usando el alias `sistema-academico` y guarda el reporte en `reports/sistema-academico-2026-12-11.md`."*
+
+### 5.2 Auditar solo un pilar específico
+- **Solo URLs expuestas / IDOR:** *"Ejecuta `dtic-audit-exposed-urls` sobre `/ruta/al/sistema`."*
+- **Solo SQL Injection:** *"Ejecuta `dtic-audit-sqli` sobre `/ruta/al/sistema`."*
+- **Solo validación de entrada y archivos:** *"Ejecuta `dtic-audit-input-validation` sobre `/ruta/al/sistema`."*
+
+### 5.3 Radiografía rápida de tecnologías (solo terminal)
+Si solo quieres inventariar lenguajes, frameworks, drivers SQL, rutas y archivos sensibles en segundos:
 
 ```bash
 bash .agents/skills/dtic-repo-recon/scripts/detect_stack.sh /ruta/al/repositorio
 ```
 
-Imprime en segundos un **Perfil del Repositorio** con lenguajes, frameworks, drivers/ORMs, archivos de rutas, middlewares de autenticación/validación, configuraciones web y alertas de archivos sensibles (`.env`, `.sql`, `.bak`).
-
----
-
-### Escenario 4: Generar el Reporte Consolidado Institucional en PDF
-
-Cuando necesites entregar un informe ejecutivo de avance a Jefatura DTIC o autoridades (basado en todas las auditorías registradas en `audit-log/runs.jsonl`), ejecuta **un solo comando** desde la raíz de `audit-dtic`:
+### 5.4 Generar el Reporte Consolidado Institucional en PDF (`./dtic-reporte-pdf`)
 
 ```bash
 ./dtic-reporte-pdf
 ```
 
-El archivo PDF se guarda automáticamente en:
-`reports/informe-avance-institucional-dtic-YYYY-MM-DD.pdf`
+Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pdf` en formato A4. También puedes pedirlo en el chat (*"Genera el reporte consolidado institucional en PDF"*).
 
-**Opciones útiles de filtrado:**
-```bash
-# Filtrar por rango de fechas y agregar subtítulo en la portada
-./dtic-reporte-pdf --since 2026-12-01 --until 2026-12-31 --subtitle "Corte Ejecutivo Diciembre"
+<details>
+<summary><b>Ver filtros opcionales de <code>./dtic-reporte-pdf</code> (fechas, sistemas, subtítulo y salida)</b></summary>
 
-# Filtrar uno o varios sistemas específicos y elegir ruta de salida
-./dtic-reporte-pdf --system siga-kardex,portal-docente -o reports/corte-prioritarios.pdf
-```
-
-También puedes pedirlo directamente en el chat:
-> *"Genera el reporte consolidado institucional en PDF."* (activa [`dtic-institutional-report`](./.agents/skills/dtic-institutional-report/SKILL.md)).
-
----
-
-### Escenario 5: Medir avances (Antes vs. Después) y mejorar el sistema
-
-1. **Re-auditoría tras corregir vulnerabilidades:**
-   Cuando el equipo de desarrollo corrija los hallazgos de un sistema, vuelve a ejecutar `dtic-security-audit` usando **exactamente el mismo `system_alias`** (ej. `siga-kardex`).
-   - El reporte PDF tomará el **estado vigente más reciente** (sin duplicar conteos históricos) y calculará automáticamente la tendencia (por ejemplo: `-4 cerrados`).
-2. **Evolución por lotes de las skills (`dtic-skill-evolve`):**
-   Cada 5 o 10 sistemas auditados, consulta los candidatos acumulados desde terminal o pide al agente que ejecute `dtic-skill-evolve`:
-   ```bash
-   python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py candidates
-   ```
-   O en el chat:
-   > *"Ejecuta `dtic-skill-evolve` para revisar la bitácora y proponer mejoras."*
-   
-   El sistema agrupará tecnologías no detectadas (`unmatched_tech`), falsos positivos repetidos y brechas (`skill_gaps`), y **te mostrará los cambios propuestos para tu aprobación** antes de modificar `detect_stack.sh` o `references/`.
-
----
-
-## 4. Mapa de Carpetas del Proyecto
-
-```text
-audit-dtic/
-├── dtic-reporte-pdf                 # Comando directo para generar el PDF consolidado institucional
-├── README.md                        # Esta guía global y manual de uso
-├── .gitignore                       # Protege reports/*.md, *.pdf y *.json para no filtrarlos en Git
-├── reports/                         # Informes confidenciales por sistema y PDFs generados (uso interno)
-├── audit-log/                       # Bitácora sanitizada y tablero estadístico
-│   ├── SCHEMA.md                    # Esquema JSON y reglas de sanitización
-│   ├── runs.jsonl                   # Historial append-only (1 línea JSON por auditoría)
-│   └── DASHBOARD.md                 # Tablero institucional regenerado automáticamente
-├── .agents/skills/                  # Las 7 skills modulares de la suite DTIC
-│   ├── dtic-security-audit/         # Orquestador + plantilla de informe + log_audit_run.py
-│   ├── dtic-repo-recon/             # Paso 1 obligatorio + detect_stack.sh
-│   ├── dtic-audit-exposed-urls/     # Pilar 1: URLs expuestas, auth/rol, IDOR, archivos, configs web
-│   ├── dtic-audit-sqli/             # Pilar 2: SQL Injection + filtro Source -> Sink
-│   ├── dtic-audit-input-validation/ # Pilar 3: Validación, Mass Assignment, subidas, Path Traversal, sinks
-│   ├── dtic-skill-evolve/           # Mejora controlada por lotes desde la bitácora
-│   └── dtic-institutional-report/   # Generación de PDF institucional (Pycairo + PangoCairo)
-├── vendor/skills-sh/                # Copias aisladas de las 3 skills top de skills.sh + ANALYSIS.md
-└── tests/                           # Fixtures defensivos de prueba y SAMPLE_AUDIT_REPORT.md
-```
-
----
-
-## 5. Catálogo de Skills y Stacks Soportados
-
-### Las 7 Skills de la Suite DTIC
-
-| Skill | Propósito | Archivo |
+| Opción | Descripción | Ejemplo |
 |---|---|---|
-| `dtic-repo-recon` | Paso 1 obligatorio: perfila el stack y superficie de rutas antes de auditar. | [SKILL.md](./.agents/skills/dtic-repo-recon/SKILL.md) |
-| `dtic-audit-exposed-urls` | Pilar 1: rutas sin auth/rol, IDOR, archivos sensibles y configs web. | [SKILL.md](./.agents/skills/dtic-audit-exposed-urls/SKILL.md) |
-| `dtic-audit-sqli` | Pilar 2: SQLi en drivers nativos, ORMs y cláusulas dinámicas. | [SKILL.md](./.agents/skills/dtic-audit-sqli/SKILL.md) |
-| `dtic-audit-input-validation` | Pilar 3: validación servidor, Mass Assignment, subidas y sinks críticos. | [SKILL.md](./.agents/skills/dtic-audit-input-validation/SKILL.md) |
-| `dtic-security-audit` | Orquestador de las 5 fases: auditoría completa + reporte + bitácora. | [SKILL.md](./.agents/skills/dtic-security-audit/SKILL.md) |
-| `dtic-skill-evolve` | Evolución controlada de reglas y scripts tras acumular auditorías. | [SKILL.md](./.agents/skills/dtic-skill-evolve/SKILL.md) |
-| `dtic-institutional-report` | Exportación del avance institucional consolidado en PDF A4. | [SKILL.md](./.agents/skills/dtic-institutional-report/SKILL.md) |
+| `-o`, `--output` | Ruta personalizada del PDF | `./dtic-reporte-pdf -o reports/corte-diciembre.pdf` |
+| `--since` | Incluir corridas desde `YYYY-MM-DD` | `./dtic-reporte-pdf --since 2026-12-01` |
+| `--until` | Incluir corridas hasta `YYYY-MM-DD` | `./dtic-reporte-pdf --until 2026-12-31` |
+| `--system` | Filtrar uno o varios `system_alias` | `./dtic-reporte-pdf --system siga-kardex,portal-docente` |
+| `--subtitle` | Subtítulo de corte en la portada | `./dtic-reporte-pdf --subtitle "Corte Ejecutivo Q4"` |
+| `--log-dir` | Directorio explícito de bitácora | `./dtic-reporte-pdf --log-dir /ruta/audit-log` |
 
-### Tecnologías soportadas en `references/` (Carga Progresiva)
+</details>
 
-Cada skill carga únicamente las guías del stack detectado en el paso 1:
-- **PHP:** PHP nativo/legado, PDO, `mysqli`, Laravel, CodeIgniter, Symfony (`php.md`).
+### 5.5 Re-auditorías (Antes vs. Después) y mejora continua (`dtic-skill-evolve`)
+
+- **Para medir avances en un sistema corregido:** vuelve a ejecutar `dtic-security-audit` con **exactamente el mismo `system_alias`**. El PDF consolidado toma automáticamente la última auditoría vigente (sin duplicar conteos) y calcula la tendencia (`-4 cerrados`, `Sin cambio`, etc.).
+- **Para mejorar la suite con patrones propios de la DTIC:** cada 5–10 sistemas auditados ejecuta:
+  ```bash
+  python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py candidates
+  ```
+  O pide al agente: *"Ejecuta `dtic-skill-evolve` para revisar la bitácora y proponer mejoras."* El agente propondrá parches sobre `detect_stack.sh` y `references/` **esperando tu aprobación explícita** antes de aplicar cambios.
+
+---
+
+<a id="catalogo"></a>
+## 🧩 6. Catálogo de las 7 skills y tecnologías soportadas
+
+| Skill | Rol en la suite | Definición |
+|---|---|---|
+| `dtic-repo-recon` | 🔵 **Paso 1 obligatorio:** detecta stack, rutas, ORMs y archivos sensibles. | [`SKILL.md`](./.agents/skills/dtic-repo-recon/SKILL.md) |
+| `dtic-audit-exposed-urls` | 🔴 **Pilar 1:** URLs sin auth/rol, IDOR, backups `.sql`/`.env` y configs web. | [`SKILL.md`](./.agents/skills/dtic-audit-exposed-urls/SKILL.md) |
+| `dtic-audit-sqli` | 🟠 **Pilar 2:** SQLi en drivers nativos, ORMs y cláusulas dinámicas. | [`SKILL.md`](./.agents/skills/dtic-audit-sqli/SKILL.md) |
+| `dtic-audit-input-validation` | 🟡 **Pilar 3:** validación en servidor, Mass Assignment, subidas y sinks. | [`SKILL.md`](./.agents/skills/dtic-audit-input-validation/SKILL.md) |
+| `dtic-security-audit` | 🛡️ **Orquestador:** ejecuta las 5 fases (auditoría + reporte + bitácora). | [`SKILL.md`](./.agents/skills/dtic-security-audit/SKILL.md) |
+| `dtic-skill-evolve` | 🧬 **Evolución:** calibra `detect_stack.sh` y `references/` desde la bitácora. | [`SKILL.md`](./.agents/skills/dtic-skill-evolve/SKILL.md) |
+| `dtic-institutional-report` | 📄 **Exportador PDF:** genera el informe ejecutivo consolidado en PDF A4. | [`SKILL.md`](./.agents/skills/dtic-institutional-report/SKILL.md) |
+
+**Stacks soportados mediante carga progresiva (`references/`):**
+- **PHP:** PHP nativo/legado, `PDO`, `mysqli`, Laravel, CodeIgniter, Symfony (`php.md`).
 - **Node.js / JS / TS:** Express, NestJS, Next.js, Fastify, Sequelize, Prisma, TypeORM, Knex, `pg`, `mysql2` (`node.md`).
 - **Java y .NET:** Spring Boot, Jakarta EE, JDBC, JPA, MyBatis, ASP.NET Core/MVC, ADO.NET, Entity Framework, Dapper (`java-dotnet.md`).
 - **Python:** Django, DRF, Flask, FastAPI, SQLAlchemy, `psycopg2`, `sqlite3` (`python.md`).
-- **Servidores Web e Infraestructura:** `.htaccess` / Apache, Nginx, IIS (`web.config`), Docker / `docker-compose` (`webservers-config.md`).
+- **Infraestructura web:** `.htaccess` / Apache, Nginx, IIS (`web.config`), Docker / `docker-compose` (`webservers-config.md`).
 
 ---
 
-## 6. Base Metodológica y Roadmap
+<a id="estructura"></a>
+## 🗂️ 7. Estructura de carpetas y confidencialidad
 
-- **Base metodológica:** las copias auditadas de las 3 skills más instaladas de `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y el análisis de qué patrones se adoptaron se encuentran en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md).
+```text
+audit-dtic/
+├── dtic-reporte-pdf                 # Ejecutable CLI para generar el PDF consolidado institucional
+├── README.md                        # Guía principal y manual de uso
+├── .gitignore                       # Bloquea reports/*.md, *.pdf y *.json en Git
+├── reports/                         # Reportes técnicos por sistema y PDFs generados (confidencial)
+├── audit-log/                       # Bitácora sanitizada y tablero estadístico
+│   ├── SCHEMA.md                    # Esquema JSON y reglas de sanitización
+│   ├── runs.jsonl                   # Registro append-only (1 línea JSON por corrida)
+│   └── DASHBOARD.md                 # Tablero actualizado automáticamente
+├── .agents/skills/                  # Las 7 skills modulares dtic-*
+├── vendor/skills-sh/                # Referencia aislada de las 3 skills top de skills.sh + ANALYSIS.md
+└── tests/                           # Fixtures defensivos de prueba y SAMPLE_AUDIT_REPORT.md
+```
+
+> [!WARNING]
+> **Regla de confidencialidad:** nunca subas a Git los archivos dentro de `reports/`. El archivo [`.gitignore`](./.gitignore) los excluye automáticamente, y [`log_audit_run.py`](./.agents/skills/dtic-security-audit/scripts/log_audit_run.py) rechaza con error cualquier intento de guardar URLs, IPs, contraseñas, tokens o bloques de código en `audit-log/runs.jsonl`.
+
+---
+
+<a id="roadmap"></a>
+## 🗺️ 8. Base metodológica y roadmap
+
+- **Base metodológica:** las copias auditadas de las 3 skills más instaladas en `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y su análisis comparativo están documentados en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md).
 - **Próximas fases previstas:**
-  - **Fase 2 (Más cobertura estática):** detección de secretos (`gitleaks`), dependencias vulnerables (`osv-scanner` / `trivy`) e indicadores de compromiso post-incidente (webshells y persistencia).
-  - **Fase 3 (Verificación dinámica controlada):** pruebas DAST no destructivas sobre entornos de *staging* / pruebas.
-  - **Fase 4 (CI/CD):** integración automática en pipelines internos de la DTIC.
+  - [ ] **Fase 2 — Más cobertura estática:** escaneo de secretos (`gitleaks`), dependencias vulnerables (`osv-scanner` / `trivy`) e indicadores de compromiso post-incidente (webshells y persistencia).
+  - [ ] **Fase 3 — Verificación dinámica controlada:** pruebas DAST no destructivas sobre entornos de *staging* / pruebas.
+  - [ ] **Fase 4 — Automatización CI/CD:** integración en pipelines internos de la DTIC.

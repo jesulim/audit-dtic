@@ -82,8 +82,11 @@ EOF
 
 - **Regla estricta:** nunca incluyas URLs (`http://`/`https://`), IPs, credenciales, tokens ni fragmentos de código en el JSON; solo conteos, nombres abstractos de tecnologías no detectadas (`unmatched_tech`), falsos positivos filtrados y brechas (`skill_gaps`).
 - Verifica que el comando termine con código `0`.
-- **Aviso obligatorio al finalizar la auditoría:** incluye siempre al cierre de tu respuesta al desarrollador la ruta exacta del archivo `.json` generado y el comando listo para enviar su Pull Request al repositorio **privado** de telemetría DTIC mediante [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh):
+- **Aviso obligatorio al finalizar la auditoría:** incluye siempre al cierre de tu respuesta al desarrollador la ruta exacta del archivo `.json` generado y el comando listo para enviar su Pull Request al repositorio privado vinculado (`https://github.com/jesulim/dtic-audit-telemetry.git`) mediante [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh):
   ```bash
-  ./dtic-enviar-pr <ruta_al_archivo_json> --repo /ruta/a/dtic-audit-telemetry
-  # (o usa --dry-run para validar y ver los comandos git sin ejecutar push)
+  # Desde audit-dtic:
+  ./dtic-enviar-pr <ruta_al_archivo_json>
+  # O desde cualquier proyecto donde instalaste la skill con npx skills add:
+  bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh <ruta_al_archivo_json>
+  # (agrega --dry-run para validar y previsualizar los pasos sin ejecutar push)
   ```

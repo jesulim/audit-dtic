@@ -203,32 +203,43 @@ Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pd
 Cuando cada integrante de la DTIC instala las skills en su propio proyecto, cada auditoría genera **un archivo JSON individual y único** en `audit-log/runs/<fecha>_<alias>_<id>.json`. Esto permite que varias personas envíen sus registros al mismo tiempo mediante **Pull Requests con cero conflictos de merge**.
 
 > [!CAUTION]
-> **Separa la herramienta de los datos institucionales:** mantén las skills en `audit-dtic` y usa un **repositorio estrictamente PRIVADO de la DTIC** (por ejemplo `dtic-audit-telemetry`) para recibir los Pull Requests de telemetría de sistemas reales de la USFX. El comando `./dtic-enviar-pr` bloquea por defecto el envío hacia `audit-dtic` para evitar filtraciones accidentales.
+> **Separación herramienta vs. datos institucionales:** las skills viven en `audit-dtic`, mientras que los Pull Requests de telemetría de sistemas reales de la USFX están vinculados por defecto al repositorio **PRIVADO** `https://github.com/jesulim/dtic-audit-telemetry.git`. El comando `./dtic-enviar-pr` bloquea por seguridad cualquier intento de subir telemetría hacia `audit-dtic`.
 
 ### Flujo para cada desarrollador (después de auditar su sistema)
 
-Al terminar `dtic-security-audit`, la Fase 5 guarda el archivo `.json` sanitizado y te recuerda enviarlo con [`./dtic-enviar-pr`](./dtic-enviar-pr):
+Al terminar `dtic-security-audit`, la Fase 5 guarda el archivo `.json` sanitizado y te indica el comando exacto para enviarlo por Pull Request a `https://github.com/jesulim/dtic-audit-telemetry.git` (sin tener que configurar rutas manualmente):
 
 ```bash
-# Configura una sola vez la ruta local del repo PRIVADO de telemetría DTIC
-export DTIC_TELEMETRY_REPO=/ruta/a/dtic-audit-telemetry
-
-# Valida el JSON más reciente, crea una rama telemetry/..., hace commit SOLO de ese archivo y sube el PR
+# Desde audit-dtic (clona temporalmente el repo privado, crea rama telemetry/..., sube SOLO tu JSON y abre el PR):
 ./dtic-enviar-pr
 
-# O previsualiza todos los pasos sin hacer push (--dry-run)
+# Si instalaste las skills dentro de otro proyecto vía `npx skills add`:
+bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh
+
+# Modo vista previa (valida y muestra los pasos sin clonar ni hacer push):
 ./dtic-enviar-pr --dry-run
 ```
 
+*(Si ya tienes clonado localmente `dtic-audit-telemetry`, puedes reutilizarlo con `--repo /ruta/a/dtic-audit-telemetry` o `export DTIC_TELEMETRY_REPO=/ruta/a/dtic-audit-telemetry`; si usas SSH en GitHub, configura `export DTIC_TELEMETRY_REMOTE=git@github.com:jesulim/dtic-audit-telemetry.git`).*
+
 ### Flujo para el responsable / mantenedor de la suite
 
-1. **Validar e integrar PRs:** revisa cada Pull Request (puedes validar toda la carpeta con `python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py validate /ruta/repo-privado/audit-log/runs/`) y haz *merge*.
-2. **Consolidar tablero y PDF institucional:**
+1. **Inicialización única de `dtic-audit-telemetry`** *(solo la primera vez si el repo está vacío)*:
    ```bash
-   python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py dashboard --log-dir /ruta/repo-privado/audit-log
-   ./dtic-reporte-pdf --log-dir /ruta/repo-privado/audit-log
+   mkdir dtic-audit-telemetry && cd dtic-audit-telemetry
+   echo "# dtic-audit-telemetry" > README.md && mkdir -p audit-log/runs && touch audit-log/runs/.gitkeep
+   git init && git branch -M main && git add . && git commit -m "first commit"
+   git remote add origin https://github.com/jesulim/dtic-audit-telemetry.git
+   git push -u origin main
    ```
-3. **Evolucionar la herramienta (`v1.1`, `v1.2`...):** ejecuta `dtic-skill-evolve` sobre la telemetría acumulada para actualizar `detect_stack.sh` y `references/` en `audit-dtic`. Luego cada compañero actualiza sus skills en 1 comando:
+2. **Validar e integrar PRs:** revisa cada Pull Request en `dtic-audit-telemetry` (puedes validar toda la carpeta con `python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py validate /ruta/dtic-audit-telemetry/audit-log/runs/`) y haz *merge*.
+3. **Consolidar tablero y PDF institucional:**
+   ```bash
+   git -C /ruta/dtic-audit-telemetry pull origin main
+   python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py dashboard --log-dir /ruta/dtic-audit-telemetry/audit-log
+   ./dtic-reporte-pdf --log-dir /ruta/dtic-audit-telemetry/audit-log
+   ```
+4. **Evolucionar la herramienta (`v1.1`, `v1.2`...):** ejecuta `dtic-skill-evolve` sobre la telemetría acumulada para actualizar `detect_stack.sh` y `references/` en `audit-dtic`. Luego cada compañero actualiza sus skills en 1 comando:
    ```bash
    npx skills update
    ```

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# submit_telemetry_pr.sh — Prepara y/o crea un Pull Request con 1 archivo JSON sanitizado
-# Uso: ./dtic-enviar-pr [archivo.json] [--repo /ruta/repo-privado] [--base main] [--dry-run] [--allow-current-repo]
+# submit_telemetry_pr.sh — Valida y envía un Pull Request con 1 archivo JSON sanitizado
+# al repositorio privado de telemetría DTIC (por defecto: https://github.com/jesulim/dtic-audit-telemetry.git).
+#
+# Uso:
+#   ./dtic-enviar-pr [archivo.json] [--remote <url>] [--repo <ruta_local>] [--base main] [--dry-run]
 
 set -euo pipefail
 
@@ -8,33 +11,54 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 LOG_SCRIPT="$SCRIPT_DIR/log_audit_run.py"
 
+DEFAULT_TELEMETRY_REMOTE="https://github.com/jesulim/dtic-audit-telemetry.git"
+
 JSON_FILE=""
 TARGET_REPO="${DTIC_TELEMETRY_REPO:-}"
+TARGET_REMOTE="${DTIC_TELEMETRY_REMOTE:-$DEFAULT_TELEMETRY_REMOTE}"
 BASE_BRANCH="main"
 DRY_RUN=0
-ALLOW_CURRENT_REPO=0
+ALLOW_TOOL_REPO=0
+TEMP_CLONE_DIR=""
+
+cleanup() {
+  if [ -n "$TEMP_CLONE_DIR" ] && [ -d "$TEMP_CLONE_DIR" ]; then
+    rm -rf "$TEMP_CLONE_DIR"
+  fi
+}
+trap cleanup EXIT
 
 usage() {
-  cat <<'EOF'
+  cat <<EOF
 Uso: ./dtic-enviar-pr [archivo.json] [opciones]
 
-Prepara y envía un Pull Request limpio con un único archivo sanitizado en
-audit-log/runs/<fecha>_<alias>_<id>.json (cero conflictos de merge entre compañeros).
+Valida y envía un Pull Request limpio con un único archivo sanitizado en
+audit-log/runs/<fecha>_<alias>_<id>.json (cero conflictos de merge).
+
+Repositorio privado vinculado por defecto:
+  $DEFAULT_TELEMETRY_REMOTE
 
 Opciones:
-  --repo <ruta>          Ruta local del repositorio PRIVADO de telemetría DTIC
-                         (también configurable vía variable DTIC_TELEMETRY_REPO)
-  --base <rama>          Rama destino del Pull Request (default: main)
-  --dry-run              Solo valida el JSON y muestra los comandos git/gh sin modificar ni subir nada
-  --allow-current-repo   Permite ejecutar el PR sobre el repo actual aunque se llame audit-dtic
-  -h, --help             Muestra esta ayuda
+  --remote <url>       URL del repositorio PRIVADO de telemetría DTIC
+                       (default: DTIC_TELEMETRY_REMOTE o $DEFAULT_TELEMETRY_REMOTE)
+  --repo <ruta>        Usar un clon local existente del repo privado de telemetría
+                       (también configurable vía variable DTIC_TELEMETRY_REPO)
+  --base <rama>        Rama destino del Pull Request (default: main)
+  --dry-run            Solo valida el JSON y muestra los comandos git/gh sin clonar ni subir nada
+  --allow-tool-repo    Desactiva la guarda que impide subir telemetría a un repo llamado audit-dtic
+  -h, --help           Muestra esta ayuda
 EOF
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --remote)
+      [ "$#" -lt 2 ] && { echo "Error: --remote requiere una URL." >&2; exit 1; }
+      TARGET_REMOTE="$2"
+      shift 2
+      ;;
     --repo)
-      [ "$#" -lt 2 ] && { echo "Error: --repo requiere una ruta." >&2; exit 1; }
+      [ "$#" -lt 2 ] && { echo "Error: --repo requiere una ruta local." >&2; exit 1; }
       TARGET_REPO="$2"
       shift 2
       ;;
@@ -47,8 +71,8 @@ while [ "$#" -gt 0 ]; do
       DRY_RUN=1
       shift
       ;;
-    --allow-current-repo)
-      ALLOW_CURRENT_REPO=1
+    --allow-tool-repo|--allow-current-repo)
+      ALLOW_TOOL_REPO=1
       shift
       ;;
     -h|--help)
@@ -82,7 +106,7 @@ fi
 if [ -z "$JSON_FILE" ] || [ ! -f "$JSON_FILE" ]; then
   echo "Error: no se encontró ningún archivo JSON de telemetría." >&2
   echo "Ejecuta primero dtic-security-audit (o log_audit_run.py record) o pasa la ruta explícita:" >&2
-  echo "  ./dtic-enviar-pr audit-log/runs/<fecha>_<sistema>_<id>.json" >&2
+  echo "  bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh audit-log/runs/<archivo>.json" >&2
   exit 1
 fi
 
@@ -144,19 +168,19 @@ EOF
 )"
 
 echo "2/3 Metadatos del Pull Request preparados:"
+echo "    Destino: ${TARGET_REPO:-$TARGET_REMOTE}"
 echo "    Rama:    $BRANCH_NAME"
 echo "    Commit:  $COMMIT_MSG"
 echo "    Título:  $PR_TITLE"
 
 if [ "$DRY_RUN" -eq 1 ]; then
   echo ""
-  echo "3/3 Modo --dry-run (no se modificó Git ni se hizo push)."
+  echo "3/3 Modo --dry-run (no se clonó, ni se modificó Git ni se hizo push)."
   echo ""
-  echo "=== Pasos para enviar tu PR al repositorio PRIVADO de telemetría DTIC ==="
-  DEST_HINT="${TARGET_REPO:-/ruta/a/dtic-audit-telemetry}"
+  echo "=== Pasos equivalentes hacia $TARGET_REMOTE ==="
   cat <<EOF
-  cd "$DEST_HINT"
-  git checkout $BASE_BRANCH && git pull origin $BASE_BRANCH
+  git clone --depth 1 "$TARGET_REMOTE" /tmp/dtic-audit-telemetry
+  cd /tmp/dtic-audit-telemetry
   git checkout -b $BRANCH_NAME
   mkdir -p audit-log/runs
   cp "$JSON_ABS" "audit-log/runs/$BASENAME"
@@ -168,57 +192,81 @@ EOF
   exit 0
 fi
 
-# 4. Verificaciones de seguridad antes de ejecutar git push / PR real
-if [ -z "$TARGET_REPO" ]; then
-  TARGET_REPO="$REPO_ROOT"
+# 4. Resolver repositorio destino (clon local si se pasó --repo/DTIC_TELEMETRY_REPO, o clon temporal desde TARGET_REMOTE)
+WORK_REPO=""
+EFFECTIVE_REMOTE="$TARGET_REMOTE"
+
+if [ -n "$TARGET_REPO" ]; then
+  if [ ! -d "$TARGET_REPO/.git" ]; then
+    echo "Error: '$TARGET_REPO' no es un repositorio Git válido." >&2
+    exit 1
+  fi
+  WORK_REPO="$TARGET_REPO"
+  EFFECTIVE_REMOTE="$(git -C "$WORK_REPO" remote get-url origin 2>/dev/null || echo "$TARGET_REMOTE")"
+else
+  # Guarda de confidencialidad antes de clonar
+  if [ "$ALLOW_TOOL_REPO" -eq 0 ] && printf '%s' "$TARGET_REMOTE" | grep -qiE '(^|/)audit-dtic(\.git)?$'; then
+    echo "⚠️  PROTECCIÓN DE CONFIDENCIALIDAD: no subas telemetría al repo de herramientas ($TARGET_REMOTE)." >&2
+    exit 2
+  fi
+  TEMP_CLONE_DIR="$(mktemp -d /tmp/dtic-telemetry-pr-XXXXXX)"
+  echo "3/3 Clonando temporalmente repo privado de telemetría: $TARGET_REMOTE"
+  if ! git clone --depth 1 --branch "$BASE_BRANCH" "$TARGET_REMOTE" "$TEMP_CLONE_DIR/repo" 2>/dev/null; then
+    git clone --depth 1 "$TARGET_REMOTE" "$TEMP_CLONE_DIR/repo"
+  fi
+  WORK_REPO="$TEMP_CLONE_DIR/repo"
 fi
 
-if [ ! -d "$TARGET_REPO/.git" ]; then
-  echo "Error: '$TARGET_REPO' no es un repositorio Git válido." >&2
-  echo "Clona el repositorio PRIVADO de telemetría DTIC e indícalo con --repo /ruta/repo o DTIC_TELEMETRY_REPO." >&2
-  exit 1
-fi
-
-REMOTE_URL="$(git -C "$TARGET_REPO" remote get-url origin 2>/dev/null || true)"
-if [ "$ALLOW_CURRENT_REPO" -eq 0 ] && printf '%s' "$REMOTE_URL" | grep -qi "audit-dtic"; then
+# Guarda de confidencialidad sobre el remoto real
+if [ "$ALLOW_TOOL_REPO" -eq 0 ] && printf '%s' "$EFFECTIVE_REMOTE" | grep -qiE '(^|/)audit-dtic(\.git)?$'; then
   echo "" >&2
   echo "⚠️  PROTECCIÓN DE CONFIDENCIALIDAD ACTIVADA" >&2
-  echo "El remoto actual apunta a: $REMOTE_URL" >&2
-  echo "No subas telemetría de sistemas reales de la USFX a un repositorio público de herramientas." >&2
-  echo "" >&2
-  echo "Usa un repositorio PRIVADO de telemetría DTIC:" >&2
-  echo "  export DTIC_TELEMETRY_REPO=/ruta/a/dtic-audit-telemetry" >&2
-  echo "  ./dtic-enviar-pr \"$JSON_ABS\"" >&2
-  echo "" >&2
-  echo "O si tu repositorio actual SÍ es privado y deseas usarlo de todos modos, agrega --allow-current-repo" >&2
-  echo "(también puedes previsualizar los pasos con --dry-run)." >&2
+  echo "El remoto destino apunta al repo de herramientas: $EFFECTIVE_REMOTE" >&2
+  echo "Usa el repositorio PRIVADO de telemetría: $DEFAULT_TELEMETRY_REMOTE" >&2
   exit 2
 fi
 
-# Verificar que no haya cambios ajenos en stage
-if ! git -C "$TARGET_REPO" diff --cached --quiet; then
-  echo "Error: hay archivos ya agregados (staged) en '$TARGET_REPO'. Haz commit o unstage antes de usar dtic-enviar-pr." >&2
+# Verificar si el repo remoto aún está completamente vacío (0 commits)
+if ! git -C "$WORK_REPO" rev-parse --verify HEAD >/dev/null 2>&1; then
+  echo "" >&2
+  echo "⚠️  El repositorio '$EFFECTIVE_REMOTE' aún no tiene ningún commit inicial en '$BASE_BRANCH'." >&2
+  echo "El mantenedor debe inicializarlo una sola vez antes de recibir Pull Requests:" >&2
+  echo "  mkdir dtic-audit-telemetry && cd dtic-audit-telemetry" >&2
+  echo "  echo '# dtic-audit-telemetry' > README.md && mkdir -p audit-log/runs && touch audit-log/runs/.gitkeep" >&2
+  echo "  git init && git branch -M main && git add . && git commit -m 'first commit'" >&2
+  echo "  git remote add origin $DEFAULT_TELEMETRY_REMOTE && git push -u origin main" >&2
+  exit 3
+fi
+
+# Verificar que no haya cambios ajenos en stage cuando se usa un clon local
+if [ -n "$TARGET_REPO" ] && ! git -C "$WORK_REPO" diff --cached --quiet; then
+  echo "Error: hay archivos ya agregados (staged) en '$WORK_REPO'. Haz commit o unstage antes de usar dtic-enviar-pr." >&2
   exit 1
 fi
 
-echo "3/3 Creando rama, commit y push en: $TARGET_REPO"
-git -C "$TARGET_REPO" checkout -b "$BRANCH_NAME"
-mkdir -p "$TARGET_REPO/audit-log/runs"
+git -C "$WORK_REPO" checkout -b "$BRANCH_NAME"
+mkdir -p "$WORK_REPO/audit-log/runs"
 
-DEST_FILE="$TARGET_REPO/audit-log/runs/$BASENAME"
+DEST_FILE="$WORK_REPO/audit-log/runs/$BASENAME"
 if [ "$JSON_ABS" != "$DEST_FILE" ]; then
   cp "$JSON_ABS" "$DEST_FILE"
 fi
 
-git -C "$TARGET_REPO" add "audit-log/runs/$BASENAME"
-git -C "$TARGET_REPO" commit -m "$COMMIT_MSG"
-git -C "$TARGET_REPO" push -u origin "$BRANCH_NAME"
+git -C "$WORK_REPO" add "audit-log/runs/$BASENAME"
+git -C "$WORK_REPO" commit -m "$COMMIT_MSG"
+git -C "$WORK_REPO" push -u origin "$BRANCH_NAME"
 
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  (cd "$TARGET_REPO" && gh pr create --base "$BASE_BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
+  (cd "$WORK_REPO" && gh pr create --base "$BASE_BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
 else
+  COMPARE_BASE="$(printf '%s' "$EFFECTIVE_REMOTE" | sed -E 's|^git@github\.com:|https://github.com/|; s|\.git$||')"
   echo ""
   echo "Rama '$BRANCH_NAME' publicada correctamente en origin."
-  echo "Abre tu Pull Request hacia '$BASE_BRANCH' desde GitHub/GitLab con título:"
-  echo "  $PR_TITLE"
+  if printf '%s' "$COMPARE_BASE" | grep -q '^https://github\.com/'; then
+    echo "Abre el Pull Request en 1 clic:"
+    echo "  ${COMPARE_BASE}/compare/${BASE_BRANCH}...${BRANCH_NAME}?expand=1"
+  else
+    echo "Abre tu Pull Request hacia '$BASE_BRANCH' con título:"
+    echo "  $PR_TITLE"
+  fi
 fi

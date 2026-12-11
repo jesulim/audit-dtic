@@ -12,12 +12,16 @@ audit-log/runs/<YYYY-MM-DD>_<system_alias>_<run_id>.json
 
 ## Flujo de Trabajo en Equipo (Pull Request)
 
+Repositorio privado de telemetría vinculado por defecto: `https://github.com/jesulim/dtic-audit-telemetry.git` (sobrescribible con `DTIC_TELEMETRY_REMOTE` o `--remote`).
+
 1. **Desarrollador:** termina `dtic-security-audit` → se crea `audit-log/runs/<fecha>_<alias>_<id>.json` → ejecuta:
    ```bash
-   ./dtic-enviar-pr --repo /ruta/a/dtic-audit-telemetry
+   ./dtic-enviar-pr
+   # O desde otro proyecto donde instalaste con npx skills add:
+   bash .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.sh
    ```
-   El comando valida el archivo, crea una rama `telemetry/...`, hace commit **únicamente** de ese `.json` (sin tocar `DASHBOARD.md` para evitar conflictos) y sube/abre el PR hacia el repositorio **privado** de telemetría DTIC.
-2. **Mantenedor / Líder DTIC:** revisa los PRs, valida con `log_audit_run.py validate audit-log/runs/`, hace merge, regenera `DASHBOARD.md` (`log_audit_run.py dashboard`), emite el PDF institucional (`./dtic-reporte-pdf`) y corre `dtic-skill-evolve` para publicar mejoras en `audit-dtic`.
+   El comando valida el archivo, clona temporalmente `https://github.com/jesulim/dtic-audit-telemetry.git` (o usa `--repo <ruta_local>`), crea una rama `telemetry/...`, hace commit **únicamente** de ese `.json`, sube la rama y abre el Pull Request (o entrega el enlace directo en 1 clic).
+2. **Mantenedor / Líder DTIC:** revisa los PRs en `dtic-audit-telemetry`, valida con `log_audit_run.py validate audit-log/runs/`, hace merge, regenera `DASHBOARD.md` (`log_audit_run.py dashboard`), emite el PDF institucional (`./dtic-reporte-pdf --log-dir ...`) y corre `dtic-skill-evolve` para publicar mejoras en `audit-dtic`.
 
 ---
 

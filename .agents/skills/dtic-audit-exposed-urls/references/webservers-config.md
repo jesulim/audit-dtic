@@ -1,0 +1,47 @@
+# Referencia Infraestructura Web — `.htaccess`, Nginx, Apache, IIS, Docker
+
+## Patrones de Búsqueda Rápida
+
+```bash
+# Apache / .htaccess
+rg -n "Options.*Indexes|Allow from all|Require all granted" --glob ".htaccess" --glob "*.conf"
+
+# Nginx
+rg -n "autoindex\s+on|location\s+/|proxy_pass|add_header.*Access-Control" --glob "*.conf"
+
+# IIS (web.config)
+rg -n "directoryBrowse|customErrors|allowAll" --glob "web.config"
+
+# Docker / Compose
+rg -n "EXPOSE|ports:|privileged:|--env|ENV " --glob "Dockerfile*" --glob "docker-compose*.yml" --glob "docker-compose*.yaml"
+```
+
+## Hallazgos Frecuentes en Despliegues Universitarios
+
+### 1. Apache / `.htaccess`
+- **Listado de directorios (`Options +Indexes`):** permite navegar carpetas como `/uploads/`, `/backups/`, `/logs/` o `/assets/`. Debe ser `Options -Indexes`.
+- **Falta de bloqueo a archivos ocultos/respaldo:** un `.htaccess` en `public/` o raíz web debe denegar acceso a `.env`, `.git`, `.sql`, `.bak`, `.log`, `composer.json`, `package.json`:
+  ```apache
+  <FilesMatch "^\.|\.(env|sql|bak|old|log|git|zip|tar|gz)$">
+      Require all denied
+  </FilesMatch>
+  ```
+- **Ejecución PHP dentro de carpetas de subida (`uploads/`):** si no existe un `.htaccess` en `uploads/` con `php_flag engine off` / `<FilesMatch "\.php$"> Require all denied </FilesMatch>`, una subida mal validada se convierte en RCE inmediato.
+
+### 2. Nginx
+- **`autoindex on;`:** habilita listado de directorios; cambiar a `autoindex off;`.
+- **Falta de bloqueo a `.git` y `.env`:** debe existir:
+  ```nginx
+  location ~ /\.(?!well-known) { deny all; }
+  location ~* \.(sql|bak|old|zip|tar|gz|log)$ { deny all; }
+  ```
+- **Regla PHP demasiado amplia (`location ~ \.php$`):** sin `try_files $uri =404;` o exclusión de `/uploads/`, Nginx puede pasar rutas manipuladas o archivos subidos a `php-fpm`.
+- **Alias traversal:** `location /static { alias /app/static/; }` (falta `/` al final del `location` cuando `alias` sí termina en `/`) permite escapar del directorio padre.
+
+### 3. IIS (`web.config`)
+- `<directoryBrowse enabled="true" />` expone directorios; fijar `enabled="false"`.
+- `<customErrors mode="Off" />` o `<httpErrors errorMode="Detailed" />` expone stack traces y rutas internas en producción.
+
+### 4. Docker / `docker-compose`
+- Puertos internos de base de datos (`3306`, `5432`, `6379`, `27017`) o paneles administrativos publicados en `0.0.0.0:puerto` en lugar de `127.0.0.1:puerto` o red interna.
+- Montaje de volúmenes del código completo (`.:/var/www/html`) exponiendo `.git` o `.env` dentro del webroot del servidor web.

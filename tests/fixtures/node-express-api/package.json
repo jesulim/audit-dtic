@@ -1,0 +1,9 @@
+{
+  "name": "dtic-fixture-node-express-api",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.19.0",
+    "sequelize": "^6.37.0",
+    "zod": "^3.23.0"
+  }
+}

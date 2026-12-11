@@ -1,0 +1,7 @@
+{
+  "name": "dtic/fixture-php-legacy-app",
+  "description": "Fixture defensivo de prueba para suite de auditoria DTIC",
+  "require": {
+    "php": ">=8.0"
+  }
+}

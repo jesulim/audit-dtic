@@ -1,0 +1,12 @@
+# Reportes confidenciales por sistema (no subir hallazgos detallados ni PDFs a Git)
+reports/*.md
+reports/**/*.md
+reports/*.pdf
+reports/**/*.pdf
+reports/*.json
+!reports/README.md
+
+# Archivos temporales y caché de Python/SO
+__pycache__/
+*.pyc
+.DS_Store

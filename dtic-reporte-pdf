@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Comando directo para generar el reporte consolidado de avance institucional DTIC en PDF.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec python3 "$SCRIPT_DIR/.agents/skills/dtic-institutional-report/scripts/generate_institutional_pdf.py" "$@"

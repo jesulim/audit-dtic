@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Comando directo para convertir la documentación básica de un sistema (.md) a PDF A4 institucional DTIC.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec python3 "$SCRIPT_DIR/.agents/skills/dtic-system-docs/scripts/render_system_doc_pdf.py" "$@"

@@ -202,12 +202,22 @@ Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pd
   ```
   O pide al agente: *"Ejecuta `dtic-skill-evolve` para revisar la bitácora y proponer mejoras."* El agente propondrá parches sobre `detect_stack.py` y `references/` **esperando tu aprobación explícita** antes de aplicar cambios.
 
-### 5.6 Documentación básica del sistema (`dtic-system-docs` — independiente / bajo demanda)
-Esta skill **no forma parte del flujo automático** de `dtic-security-audit` ni altera la telemetría de `audit-log/runs/`. Se invoca **únicamente** cuando necesites generar la documentación técnica básica / ficha de información de un sistema (stack, arquitectura, módulos, modelo de datos, variables de entorno e instalación local):
+### 5.6 Documentación básica del sistema en PDF (`dtic-system-docs` — independiente / bajo demanda)
+Esta skill **no forma parte del flujo automático** de `dtic-security-audit` ni altera la telemetría de `audit-log/runs/`. Se invoca **únicamente** cuando necesites generar la documentación técnica básica / ficha de información de un sistema (stack, arquitectura, módulos, modelo de datos, variables de entorno e instalación local) en **formato PDF A4** (junto con su fuente Markdown editable):
 
-> *"Usa `dtic-system-docs` para generar la documentación básica de este sistema en `docs/DOCUMENTACION_SISTEMA.md`."*
+> *"Usa `dtic-system-docs` para generar la documentación básica de este sistema en PDF (`docs/DOCUMENTACION_SISTEMA.pdf`)."*
 
-*(También puedes pedirle que genere o actualice el `README.md` del proyecto; nunca incluye contraseñas ni secretos reales).*
+También puedes convertir cualquier documento Markdown del sistema a PDF A4 desde la terminal (funciona en **Linux/macOS** con motor vectorial Cairo y en **Windows** con generador PDF en Python puro sin dependencias externas):
+
+```bash
+# Desde cualquier proyecto (Windows PowerShell usa `python`, Linux/macOS usa `python3`):
+python3 .agents/skills/dtic-system-docs/scripts/render_system_doc_pdf.py docs/DOCUMENTACION_SISTEMA.md -o docs/DOCUMENTACION_SISTEMA.pdf
+
+# O desde la raíz de audit-dtic (Linux/macOS):
+./dtic-doc-pdf docs/DOCUMENTACION_SISTEMA.md -o docs/DOCUMENTACION_SISTEMA.pdf
+```
+
+*(Nunca copia contraseñas ni secretos reales desde `.env` o archivos de configuración).*
 
 ---
 
@@ -275,7 +285,7 @@ python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py --dry-r
 | `dtic-security-audit` | 🛡️ **Orquestador:** ejecuta las 5 fases (auditoría + reporte + telemetría). | [`SKILL.md`](./.agents/skills/dtic-security-audit/SKILL.md) |
 | `dtic-skill-evolve` | 🧬 **Evolución:** calibra `detect_stack.py` y `references/` desde la telemetría. | [`SKILL.md`](./.agents/skills/dtic-skill-evolve/SKILL.md) |
 | `dtic-institutional-report` | 📄 **Exportador PDF:** genera el informe ejecutivo consolidado en PDF A4. | [`SKILL.md`](./.agents/skills/dtic-institutional-report/SKILL.md) |
-| `dtic-system-docs` | 📘 **Independiente (bajo demanda):** genera documentación básica e información técnica del sistema (fuera del flujo de auditoría). | [`SKILL.md`](./.agents/skills/dtic-system-docs/SKILL.md) |
+| `dtic-system-docs` | 📘 **Independiente (bajo demanda):** genera documentación básica del sistema en **PDF A4** + Markdown (fuera del flujo de auditoría). | [`SKILL.md`](./.agents/skills/dtic-system-docs/SKILL.md) |
 
 **Stacks soportados mediante carga progresiva (`references/`):**
 - **PHP:** PHP nativo/legado, `PDO`, `mysqli`, Laravel, CodeIgniter, Symfony (`php.md`).
@@ -292,6 +302,7 @@ python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py --dry-r
 ```text
 audit-dtic/
 ├── dtic-reporte-pdf                 # Ejecutable CLI para generar el PDF consolidado institucional
+├── dtic-doc-pdf                     # Ejecutable CLI para convertir la documentación del sistema a PDF A4
 ├── dtic-enviar-pr                   # Ejecutable CLI para validar y enviar PR con tu telemetría JSON
 ├── README.md                        # Guía principal y manual de uso
 ├── .gitignore                       # Bloquea reports/*.md, *.pdf y *.json en Git

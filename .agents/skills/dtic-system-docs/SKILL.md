@@ -1,10 +1,10 @@
 ---
 name: dtic-system-docs
 description: >-
-  Genera documentación técnica básica e información general de un sistema a partir de su repositorio de código fuente
-  (ficha técnica, stack, arquitectura, módulos, base de datos, variables de entorno e instalación local).
+  Genera documentación técnica básica e información general de un sistema en formato PDF A4 (con fuente Markdown editable)
+  a partir de su repositorio de código fuente (ficha técnica, stack, arquitectura, módulos, base de datos, variables de entorno e instalación local).
   Es una skill independiente y NO forma parte del flujo automático de auditoría de seguridad (dtic-security-audit);
-  úsala únicamente cuando el usuario pida explícitamente documentar un sistema, crear su ficha técnica o generar su README/documentación básica.
+  úsala únicamente cuando el usuario pida explícitamente documentar un sistema, crear su ficha técnica o generar su documentación básica en PDF.
 ---
 
 # DTIC System Docs — Documentación Básica del Sistema (Bajo Demanda)
@@ -38,9 +38,24 @@ Inspirada en las prácticas de [`github/awesome-copilot`](https://github.com/git
    - Capa de datos (modelos, migraciones, esquemas SQL, archivos de conexión).
    - Configuración y operación (`.env.example`, `Dockerfile`, `docker-compose.yml`, `.htaccess`, `nginx.conf`, scripts de inicio).
 
-### Paso 2: Generar la Documentación Básica del Sistema
-Redacta el documento siguiendo la plantilla [resources/system-doc-template.md](./resources/system-doc-template.md) en español claro y conciso, usando GitHub Flavored Markdown (tablas limpias y un diagrama Mermaid simple de arquitectura que refleje la estructura real del sistema).
+### Paso 2: Redactar el Borrador Estructurado en Markdown
+Redacta el documento siguiendo la plantilla [resources/system-doc-template.md](./resources/system-doc-template.md) en español claro y conciso, usando GitHub Flavored Markdown (tablas limpias y un diagrama Mermaid simple de arquitectura que refleje la estructura real del sistema) y guárdalo como fuente editable (por defecto `docs/DOCUMENTACION_SISTEMA.md`).
 
-### Paso 3: Guardar y Presentar en Chat
-- Guarda el documento en la ruta que indique el usuario (por defecto `docs/DOCUMENTACION_SISTEMA.md` o `README.md` si pidió crear/actualizar el README principal).
-- Muestra en el chat un **resumen breve** con la ficha técnica principal, la ruta exacta del archivo generado y los puntos marcados como `[Por completar por el responsable]` si quedó algún dato administrativo pendiente.
+### Paso 3: Exportar el Reporte de Documentación a PDF A4
+Convierte obligatoriamente el archivo Markdown generado a **PDF A4 institucional DTIC – USFX** usando el script [scripts/render_system_doc_pdf.py](./scripts/render_system_doc_pdf.py):
+
+- **En Linux / macOS:**
+  ```bash
+  python3 .agents/skills/dtic-system-docs/scripts/render_system_doc_pdf.py docs/DOCUMENTACION_SISTEMA.md -o docs/DOCUMENTACION_SISTEMA.pdf
+  ```
+  *(Desde la raíz del repo `audit-dtic` también puedes ejecutar `./dtic-doc-pdf docs/DOCUMENTACION_SISTEMA.md -o docs/DOCUMENTACION_SISTEMA.pdf`.)*
+- **En Windows (PowerShell / CMD / Laragon):**
+  ```powershell
+  python .agents/skills/dtic-system-docs/scripts/render_system_doc_pdf.py docs/DOCUMENTACION_SISTEMA.md -o docs/DOCUMENTACION_SISTEMA.pdf
+  ```
+
+> **Compatibilidad multiplataforma:** el script usa automáticamente `pycairo` + `PangoCairo` cuando están instalados (PDF vectorial con membrete DTIC–USFX y encabezados de tabla repetidos) y cambia de forma transparente a un generador PDF 1.4 en **Python puro sin dependencias externas** (`--engine pure`) en equipos Windows o sin librerías gráficas.
+
+### Paso 4: Verificar y Presentar en Chat
+- Comprueba que el archivo `.pdf` exista y tenga tamaño > 0 (y ejecútale `pdfinfo` si está disponible en el entorno).
+- Muestra en el chat un **resumen breve** con la ficha técnica principal, la ruta exacta en texto plano del **PDF generado** (`docs/DOCUMENTACION_SISTEMA.pdf`) y su fuente editable (`docs/DOCUMENTACION_SISTEMA.md`), más la lista de campos marcados como `[Por completar por el responsable]` si quedó algún dato administrativo pendiente.

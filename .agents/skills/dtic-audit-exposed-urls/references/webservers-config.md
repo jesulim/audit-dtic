@@ -29,7 +29,9 @@ rg -n "Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options|RewriteC
       Require all denied
   </FilesMatch>
   ```
-- **Ejecución PHP dentro de carpetas de subida (`uploads/`):** si no existe un `.htaccess` en `uploads/` con `php_flag engine off` / `<FilesMatch "\.php$"> Require all denied </FilesMatch>`, una subida mal validada se convierte en RCE inmediato.
+- **Ejecución PHP y acceso directo en carpetas de fotos/documentación (`uploads/`, `fotos/`, `documentos/`, `adjuntos/`):**
+  - Las carpetas con fotografías o documentos sensibles (CI, certificados, expedientes) deben vivir **fuera del `webroot`** y servirse únicamente mediante un endpoint autenticado con control de pertenencia.
+  - Si por legado residen dentro del árbol web, bloquear listado (`Options -Indexes`), ejecución de scripts (`php_flag engine off` / `<FilesMatch "\.(php|phtml|phar)$"> Require all denied </FilesMatch>`) y restringir el acceso directo HTTP cuando contengan datos personales.
 
 ### 2. Nginx
 - **`autoindex on;`:** habilita listado de directorios; cambiar a `autoindex off;`.

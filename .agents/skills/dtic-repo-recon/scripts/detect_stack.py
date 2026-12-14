@@ -258,8 +258,8 @@ def main() -> int:
         print("- No se detectaron archivos de configuración web/infraestructura en el repositorio.")
     print("")
 
-    # 7. Alertas Rápidas de Archivos Sensibles
-    print("## 7. Alertas Rápidas de Archivos Sensibles en el Repositorio\n")
+    # 7. Alertas Rápidas de Archivos Sensibles y Carpetas de Fotografías/Documentación
+    print("## 7. Alertas Rápidas de Archivos Sensibles y Carpetas de Fotos/Documentación\n")
     sens_rx = re.compile(r"(^|/)\.env(\.[^/]*)?$|(\.(sql|bak|old|orig|dump|zip|tar\.gz|tgz))$|phpinfo", re.IGNORECASE)
     excl_rx = re.compile(r"\.env\.(example|sample|template)$|/migrations?/|/seeds?/", re.IGNORECASE)
     sens_files = [rp for rp in rel_list if sens_rx.search(rp) and not excl_rx.search(rp)][:25]
@@ -268,6 +268,40 @@ def main() -> int:
             print(f"- ⚠️ `{sf}`")
     else:
         print("- Sin archivos sensibles evidentes (`.env` reales, backups `.sql`/`.zip`/`.bak`, `phpinfo`) detectados por nombre.")
+
+    media_dir_rx = re.compile(
+        r"^(fotos?|fotografias?|photos?|imagenes?|uploads?|documentos?|adjuntos?|archivos?|expedientes?|comprobantes?|certificados?|boletas?|files?|storage|media|avatars?|carnets?)$",
+        re.IGNORECASE,
+    )
+    webroot_rx = re.compile(r"^(public|web|www|htdocs|static)/", re.IGNORECASE)
+    media_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf", ".doc", ".docx", ".xls", ".xlsx"}
+    media_dirs: list[tuple[str, bool, int]] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in PRUNE_DIRS)
+        cur = Path(dirpath)
+        if cur != root and media_dir_rx.match(cur.name):
+            rp = rel_posix(cur, root)
+            in_webroot = bool(webroot_rx.search(rp + "/"))
+            file_cnt = sum(1 for fn in filenames if Path(fn).suffix.lower() in media_exts)
+            media_dirs.append((rp, in_webroot, file_cnt))
+
+    media_code_hits = search_files(
+        all_files,
+        root,
+        r"(fotos?|fotografias?|documentos?|adjuntos?|expedientes?|comprobantes?|uploads?)/|storage/app/public|Storage::disk\(['\"]public['\"]\)|move_uploaded_file|UploadedFile|multer",
+        limit=10,
+    )
+
+    print("\n### Carpetas de Fotografías / Documentación Detectadas")
+    if media_dirs:
+        for rp, in_webroot, fcnt in media_dirs[:20]:
+            flag = " **[EN WEBROOT — revisar exposición directa]**" if in_webroot else " *(verificar si está fuera de webroot)*"
+            extra = f" — ⚠️ {fcnt} archivo(s) de imagen/documento en el repo" if fcnt > 0 else ""
+            print(f"- 📁 `{rp}/`{flag}{extra}")
+    else:
+        print("- No se detectaron directorios físicos de fotos/documentación en el árbol del repositorio.")
+    if media_code_hits:
+        print("- **Referencias en código a rutas de fotos/documentos/subidas:** " + ", ".join(f"`{h}`" for h in media_code_hits))
     print("")
 
     # 8. Referencias Recomendadas

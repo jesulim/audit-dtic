@@ -34,7 +34,7 @@ Enumera todas las rutas, endpoints API, controladores y scripts directos accesib
 | Ruta / Archivo | Método | Handler / Controlador | Auth Middleware | Check de Rol / Permiso | Check de Pertenencia (IDOR) | Estado |
 |---|---|---|---|---|---|---|
 
-### Paso 2: Auditar las 4 Clases de Exposición
+### Paso 2: Auditar las 5 Clases de Exposición
 
 1. **Rutas sin autenticación (CWE-306 / CWE-862)**
    - Endpoints de administración, reportes, exportación masiva (CSV/PDF/Excel), mantenimiento o modificación de estado sin middleware/sesión.
@@ -54,6 +54,12 @@ Enumera todas las rutas, endpoints API, controladores y scripts directos accesib
    - **Fuga de errores internos y consultas SQL (CWE-209):** bloques `catch` o manejadores globales que devuelven stack traces, rutas de disco o mensajes crudos de base de datos (`$e->getMessage()`, `err.stack`) al cliente en lugar de devolver un error genérico y registrar el detalle solo en logs internos.
    - Configuraciones inseguras de servidor web: `Options +Indexes` (*directory listing*), `autoindex on`, `.git/` o `.env` sin bloqueo en `.htaccess`/`nginx.conf`/`web.config`, `APP_DEBUG=true`, o CORS con `origin: *` combinado con `credentials: true`.
    - **HTTPS obligatorio y cabeceras de seguridad:** verificar redirección HTTP→HTTPS en producción y cabeceras básicas (`Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`); si el proyecto delega TLS/cabeceras a un proxy reverso externo no visible en el repo, registrarlo como **`Requiere verificación de despliegue`**.
+
+5. **Carpetas de fotografías y documentación sensible (CWE-200 / CWE-552 / CWE-639)**
+   - **Almacenamiento dentro del `webroot`:** verificar si el sistema guarda fotografías (estudiantes, docentes, carnets) o documentación (PDFs, CI, certificados, boletas, expedientes, comprobantes) en carpetas accesibles directamente por HTTP (`public/fotos/`, `web/uploads/`, `public/documentos/`, `storage/app/public/`). Si es así, cualquiera puede descargarlos directo por URL sin pasar por la sesión ni el controlador.
+   - **Nombres de archivo predecibles / enumerables:** detectar esquemas como `<ci>.jpg`, `<ru>.png`, `<id_estudiante>.jpg` o `tramite_<id>.pdf` que permiten enumerar y descargar masivamente datos personales (PII).
+   - **Control de acceso en controladores de entrega de archivos:** cuando una ruta/controlador sirve fotos o documentos (`ImagenController`, `descargar.php`, `getFoto`), comprobar que exige autenticación **y** valida rol o pertenencia (sin IDOR), leyendo los archivos desde almacenamiento **fuera del `webroot`**.
+   - **PII versionada en Git y protección del servidor web:** alertar si existen fotos o documentos reales de usuarios commiteados dentro del repositorio Git, o si las carpetas de archivos carecen de bloqueo contra ejecución de scripts y listado de directorios.
 
 ## Filtro de Falsos Positivos
 

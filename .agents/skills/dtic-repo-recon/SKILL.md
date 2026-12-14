@@ -31,7 +31,7 @@ Complementa la salida del script inspeccionando brevemente (solo lectura) los pu
 
 1. **Actores (*Principals*) y niveles de privilegio:** identifica roles reales (p. ej. público anónimo, estudiante, docente, administrativo, superadmin) y dónde se autentica cada uno.
 2. **Frontera de entrada (*Entry Surface*):** confirma el archivo principal de entrada (`index.php`, `routes/web.php`, `routes/api.php`, `app.js`, `Program.cs`, `urls.py`, etc.) y si existen middlewares globales aplicados a grupos de rutas.
-3. **Almacenes de datos y archivos:** confirma qué motores SQL y carpetas de subida/descarga (`uploads/`, `storage/`) utiliza la aplicación.
+3. **Almacenes de datos, fotografías y documentación:** confirma qué motores SQL y qué carpetas utiliza la aplicación para guardar fotografías o documentación de usuarios (`fotos/`, `documentos/`, `adjuntos/`, `uploads/`, `storage/`), especificando si viven **dentro o fuera del `webroot`** y si hay archivos reales versionados en Git.
 4. **Exclusiones legítimas:** identifica carpetas de pruebas, migraciones o scripts CLI internos que no están expuestos por HTTP (para evitar falsos positivos después).
 
 ### Paso 3: Emitir el Perfil del Repositorio

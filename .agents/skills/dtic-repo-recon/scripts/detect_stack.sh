@@ -245,8 +245,8 @@ else
 fi
 echo ""
 
-# 7. Alertas Rápidas de Archivos Sensibles en el Repositorio
-echo "## 7. Alertas Rápidas de Archivos Sensibles en el Repositorio"
+# 7. Alertas Rápidas de Archivos Sensibles y Carpetas de Fotografías/Documentación
+echo "## 7. Alertas Rápidas de Archivos Sensibles y Carpetas de Fotos/Documentación"
 echo ""
 SENSITIVE_FILES="$(printf '%s\n' "$ALL_FILES" | grep -Ei '(^|/)\.env(\.[^/]*)?$|(\.(sql|bak|old|orig|dump|zip|tar\.gz|tgz))$|phpinfo' | grep -Eiv '\.env\.(example|sample|template)$|/migrations?/|/seeds?/' | rel_paths | head -n 25 || true)"
 if [ -n "$SENSITIVE_FILES" ]; then
@@ -255,6 +255,27 @@ if [ -n "$SENSITIVE_FILES" ]; then
   done
 else
   echo '- Sin archivos sensibles evidentes (`.env` reales, backups `.sql`/`.zip`/`.bak`, `phpinfo`) detectados por nombre.'
+fi
+
+echo ""
+echo "### Carpetas de Fotografías / Documentación Detectadas"
+MEDIA_DIRS="$(find "$TARGET_ABS" -maxdepth 5 \( -name .git -o -name node_modules -o -name vendor -o -name dist -o -name build -o -name target -o -name venv -o -name .venv \) -prune -o -type d -print 2>/dev/null | rel_paths | grep -Ei '(^|/)(fotos?|fotografias?|photos?|imagenes?|uploads?|documentos?|adjuntos?|archivos?|expedientes?|comprobantes?|certificados?|boletas?|files?|storage|media|avatars?|carnets?)$' | head -n 20 || true)"
+if [ -n "$MEDIA_DIRS" ]; then
+  printf '%s\n' "$MEDIA_DIRS" | while IFS= read -r md; do
+    [ -z "$md" ] && continue
+    if printf '%s' "$md" | grep -Eiq '^(public|web|www|htdocs|static)/'; then
+      echo "- 📁 \`$md/\` **[EN WEBROOT — revisar exposición directa]**"
+    else
+      echo "- 📁 \`$md/\` *(verificar si está fuera de webroot)*"
+    fi
+  done
+else
+  echo "- No se detectaron directorios físicos de fotos/documentación en el árbol del repositorio."
+fi
+MEDIA_CODE_HITS="$(search_in_files '(fotos?|fotografias?|documentos?|adjuntos?|expedientes?|comprobantes?|uploads?)/|storage/app/public|move_uploaded_file|UploadedFile|multer' | head -n 10)"
+if [ -n "$MEDIA_CODE_HITS" ]; then
+  MEDIA_JOINED="$(printf '%s' "$MEDIA_CODE_HITS" | tr '\n' ',' | sed 's/,$//; s/,/`, `/g')"
+  echo "- **Referencias en código a rutas de fotos/documentos/subidas:** \`$MEDIA_JOINED\`"
 fi
 echo ""
 

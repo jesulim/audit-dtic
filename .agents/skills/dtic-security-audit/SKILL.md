@@ -84,18 +84,51 @@ EOF
 - **Regla estricta:** nunca incluyas URLs (`http://`/`https://`), IPs, credenciales, tokens ni fragmentos de código en el JSON; solo conteos, nombres abstractos de tecnologías no detectadas (`unmatched_tech`), falsos positivos filtrados y brechas (`skill_gaps`).
 - Verifica que el comando termine con código `0`.
 
-## Contrato de Respuesta Obligatoria al Usuario (No Resumir en Exceso)
+## Contrato de Respuesta Obligatoria al Usuario (Plantilla Fija en Chat)
 
-**Nunca** respondas únicamente con 2 líneas y enlaces a archivos. Al finalizar la auditoría, entrega **siempre** directamente en el chat estos 5 bloques:
+**Nunca** respondas únicamente con 2 líneas y enlaces a archivos. Al finalizar la auditoría, entrega **siempre** directamente en el chat un **breve informe claro y accionable** siguiendo esta estructura exacta (reemplazando todos los valores reales, **sin dejar placeholders `<...>`**):
 
-1. **Resumen Ejecutivo y Matriz de Hallazgos** (`Crítico / Alto / Medio / Bajo` × los 3 pilares).
-2. **Listado completo de hallazgos Críticos y Altos** en una tabla (`ID`, `Severidad`, `Pilar`, `Archivo:Línea`, `Resumen y Remediación`) directamente visible en la respuesta.
-3. **Rutas completas en texto plano** (copiables, sin depender solo de enlaces `file://` que pueden bloquearse en Windows) del informe `reports/<sistema>-<YYYY-MM-DD>.md` y del registro `audit-log/runs/<archivo>.json`.
-4. **Advertencia de higiene Git:** recuerda explícitamente al desarrollador **NO subir** `reports/` ni `audit-log/` al repositorio Git del proyecto auditado (y sugiere agregarlos a su `.gitignore` local si aún no están).
-5. **Oferta directa y comando de PR a `dtic-audit-telemetry`:** pregunta explícitamente *"¿Deseas que envíe ahora tu telemetría sanitizada como Pull Request a `https://github.com/jesulim/dtic-audit-telemetry.git`?"* y muestra el comando multiplataforma listo para copiar usando [submit_telemetry_pr.py](./scripts/submit_telemetry_pr.py) (y su wrapper [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh)):
-   ```bash
-   # Windows (PowerShell / CMD) o Linux / macOS:
-   python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py <ruta_al_archivo_json>
-   # O desde la raíz de audit-dtic:
-   ./dtic-enviar-pr <ruta_al_archivo_json>
-   ```
+```markdown
+### 🛡️ Resumen de Auditoría — <nombre_sistema>
+- **Nivel de riesgo:** 🔴 CRÍTICO / 🟠 ALTO / 🟡 MODERADO / 🟢 CONTROLADO
+- **Hallazgos confirmados:** X Críticos | Y Altos | Z Medios | W Bajos (URLs Expuestas: A · SQLi: B · Validación: C)
+
+### 🎯 Top 3 prioridades para corregir hoy
+1. **[DTIC-001]** `archivo:línea` — Qué pasa y cómo cerrarlo en 1 línea.
+2. **[DTIC-002]** `archivo:línea` — ...
+3. **[DTIC-003]** `archivo:línea` — ...
+
+### 📋 Hallazgos Críticos y Altos
+| ID | Severidad | Pilar | Ubicación (`archivo:línea`) | Acción recomendada |
+|---|---|---|---|---|
+| DTIC-001 | Crítico | ... | ... | ... |
+
+### 📁 Archivos generados (rutas exactas)
+- **Informe técnico completo:** `<ruta_absoluta_a_reports/sistema-YYYY-MM-DD.md>`
+- **Telemetría sanitizada:** `<ruta_absoluta_a_audit-log/runs/YYYY-MM-DD_sistema_id.json>`
+> ⚠️ **Importante:** no subas las carpetas `reports/` ni `audit-log/` al Git de este proyecto (agrégalas a tu `.gitignore` local si aún no están).
+
+---
+
+### 🔧 ¿Quieres que aplique las correcciones sugeridas?
+¿Deseas que prepare un **plan paso a paso** con los cambios de seguridad recomendados (empezando por los Críticos y Altos) y, una vez que lo apruebes, **lo ejecute directamente en el código**?
+
+---
+
+### 📤 Paso final obligatorio: envía tu telemetría a la DTIC
+Copia y ejecuta este comando en tu terminal para subir únicamente tu archivo JSON sanitizado como Pull Request al repositorio privado `dtic-audit-telemetry`:
+
+```bash
+<UN SOLO comando exacto adaptado al SO del usuario, con la ruta real ya puesta>
+```
+```
+
+### Reglas del Cierre y Flujo de Corrección (Plan → Ejecución)
+
+1. **Un solo comando listo para copiar y ejecutar:** detecta el sistema operativo y la ubicación del proyecto y muestra **un único comando exacto** ya rellenado con la ruta real del `.json` generado (usando [submit_telemetry_pr.py](./scripts/submit_telemetry_pr.py) o su wrapper [submit_telemetry_pr.sh](./scripts/submit_telemetry_pr.sh)):
+   - En otro proyecto (Windows PowerShell / CMD / Linux / macOS): `python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py "<ruta_real_json>"`
+   - Desde la raíz de `audit-dtic` (Linux / macOS): `./dtic-enviar-pr "<ruta_real_json>"`
+2. **Si el usuario acepta aplicar las correcciones:**
+   - **Primero crea un plan claro** (archivos a modificar, qué hallazgo cierra cada cambio y cómo verificar que la funcionalidad no se rompe) y **espera aprobación explícita** antes de editar código.
+   - **Luego ejecuta el plan aprobado** aplicando los parches mínimos seguros y probando el comportamiento.
+   - **Al terminar las correcciones**, sugiere volver a correr `dtic-security-audit` con el **mismo `system_alias`** y subir el nuevo `.json` para reflejar el cierre (*Antes vs. Después*) en el reporte consolidado institucional en PDF.

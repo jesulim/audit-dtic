@@ -430,11 +430,12 @@ def cmd_record(args: argparse.Namespace) -> int:
     script_dir = Path(os.path.realpath(__file__)).parent
     repo_root = script_dir.parents[3]
     root_cmd = repo_root / "dtic-enviar-pr"
-    if root_cmd.is_file():
+    py_cmd = "python" if sys.platform.startswith("win") else "python3"
+    if root_cmd.is_file() and not sys.platform.startswith("win"):
         pr_cmd = f'./dtic-enviar-pr "{out_file}"'
     else:
         pr_script = script_dir / "submit_telemetry_pr.py"
-        pr_cmd = f'python "{pr_script}" "{out_file}"'
+        pr_cmd = f'{py_cmd} "{pr_script}" "{out_file}"'
     print("Siguiente paso (enviar PR al repo privado https://github.com/jesulim/dtic-audit-telemetry.git):")
     print(f"  {pr_cmd}")
     return 0

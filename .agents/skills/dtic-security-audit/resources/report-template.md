@@ -9,7 +9,13 @@
 
 ## 1. Resumen Ejecutivo
 
-`<Resumen de 3 a 5 líneas con el estado general de seguridad, el riesgo predominante y las prioridades inmediatas de corrección.>`
+- **Nivel de riesgo global:** `<🔴 CRÍTICO | 🟠 ALTO | 🟡 MODERADO | 🟢 CONTROLADO>`
+- `<Resumen de 2 a 4 líneas con el estado general de seguridad, el riesgo predominante y las prioridades inmediatas de corrección.>`
+
+### 🎯 Top 3 Prioridades para Corregir Hoy
+1. **[DTIC-001]** `` `<archivo:línea>` `` — `<Qué riesgo existe y cómo cerrarlo en 1 línea>`
+2. **[DTIC-002]** `` `<archivo:línea>` `` — `<...>`
+3. **[DTIC-003]** `` `<archivo:línea>` `` — `<...>`
 
 ### Matriz de Hallazgos
 

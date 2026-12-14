@@ -92,31 +92,37 @@ cp -r /ruta/a/audit-dtic/.agents/skills/dtic-* /ruta/al/sistema/.agents/skills/
 ```
 
 > [!TIP]
-> **Centraliza toda la bitácora en un solo lugar:** cuando ejecutes las skills copiadas dentro de otros repositorios, define la variable de entorno `export DTIC_AUDIT_HOME=/ruta/a/audit-dtic`. Así todas las auditorías seguirán alimentando el mismo `audit-log/runs.jsonl` para tu PDF consolidado.
+> **Centraliza toda la telemetría en un solo lugar:** cuando ejecutes las skills copiadas dentro de otros repositorios, define la variable de entorno `export DTIC_AUDIT_HOME=/ruta/a/audit-dtic`. Así todas las auditorías seguirán alimentando el mismo `audit-log/runs/` para tu PDF consolidado.
 
 ---
 
 <a id="inicio-rapido"></a>
-## ⚡ 3. Inicio rápido en 3 pasos
+## ⚡ 3. Inicio rápido en 1 minuto (para cualquier desarrollador DTIC)
 
-1. **Audita un sistema** pidiéndole a tu agente:
-   > *"Ejecuta `dtic-security-audit` sobre `/ruta/al/repositorio-sistema` usando el alias `siga-kardex` y guarda el informe en `reports/`."*
-2. **Revisa el avance acumulado** en [`audit-log/DASHBOARD.md`](./audit-log/DASHBOARD.md).
-3. **Genera el informe ejecutivo en PDF** con un solo comando:
+### ⏱️ Guía rápida lista para compartir con el equipo
+1. **Instala las skills en tu proyecto** (Windows PowerShell, Linux o macOS):
    ```bash
-   ./dtic-reporte-pdf
+   npx skills add https://github.com/jesulim/audit-dtic
    ```
+2. **Pide la auditoría a tu agente de IA:**
+   > *"Ejecuta `dtic-security-audit` sobre este proyecto."*
+   - Recibirás un **informe breve directo en el chat** (con semáforo de riesgo, **Top 3 prioridades para hoy** y tabla de hallazgos) y el informe completo en `reports/`.
+   - El agente te preguntará si quieres que arme un **plan paso a paso de correcciones** y lo ejecute previa tu aprobación.
+3. **Envía tu telemetría sanitizada a la DTIC:**
+   - Copia y ejecuta el **único comando exacto** que te mostrará el agente al final de la respuesta para subir tu `.json` como Pull Request al repositorio privado `dtic-audit-telemetry`.
+
+*(Para líderes / mantenedores: tras integrar los PRs en `dtic-audit-telemetry`, genera el PDF ejecutivo con `./dtic-reporte-pdf --log-dir /ruta/dtic-audit-telemetry/audit-log`.)*
 
 ---
 
 <a id="como-funciona"></a>
 ## 🧠 4. Cómo funciona por dentro
 
-Toda auditoría completa pasa primero por **reconocimiento determinista** (`detect_stack.sh`) y carga únicamente las guías del stack detectado para ahorrar contexto y evitar ruido:
+Toda auditoría completa pasa primero por **reconocimiento determinista** (`detect_stack.py`) y carga únicamente las guías del stack detectado para ahorrar contexto y evitar ruido:
 
 ```mermaid
 flowchart TD
-    R["Repositorio del Sistema"] --> F1["Fase 1: dtic-repo-recon · detect_stack.sh"]
+    R["Repositorio del Sistema"] --> F1["Fase 1: dtic-repo-recon · detect_stack.py"]
     F1 --> F2A["Pilar 1: URLs Expuestas"]
     F1 --> F2B["Pilar 2: SQL Injection"]
     F1 --> F2C["Pilar 3: Validación de Entrada"]

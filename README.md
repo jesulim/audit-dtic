@@ -200,14 +200,14 @@ Genera automáticamente `reports/informe-avance-institucional-dtic-YYYY-MM-DD.pd
   ```bash
   python3 .agents/skills/dtic-security-audit/scripts/log_audit_run.py candidates
   ```
-  O pide al agente: *"Ejecuta `dtic-skill-evolve` para revisar la bitácora y proponer mejoras."* El agente propondrá parches sobre `detect_stack.sh` y `references/` **esperando tu aprobación explícita** antes de aplicar cambios.
+  O pide al agente: *"Ejecuta `dtic-skill-evolve` para revisar la bitácora y proponer mejoras."* El agente propondrá parches sobre `detect_stack.py` y `references/` **esperando tu aprobación explícita** antes de aplicar cambios.
 
-### 5.6 Documentación forense de incidentes y logs (`dtic-incident-docs` — bajo demanda)
-Esta skill **no forma parte del flujo automático** de `dtic-security-audit`; está diseñada para invocarse **únicamente** cuando necesites documentar un incidente de seguridad, analizar logs forenses (`./forense_logs`, `evidencia_filtrada.txt`) y revisar cambios sospechosos en Git (`cambios_git.txt`), incluyendo soporte dedicado para **PHP / Yii2 + SQL Server**:
+### 5.6 Documentación básica del sistema (`dtic-system-docs` — independiente / bajo demanda)
+Esta skill **no forma parte del flujo automático** de `dtic-security-audit` ni altera la telemetría de `audit-log/runs/`. Se invoca **únicamente** cuando necesites generar la documentación técnica básica / ficha de información de un sistema (stack, arquitectura, módulos, modelo de datos, variables de entorno e instalación local):
 
-> *"Ejecuta `dtic-incident-docs` sobre `./forense_logs` y `cambios_git.txt` para documentar la cronología del incidente, buscar posibles webshells y generar el informe de contención."*
+> *"Usa `dtic-system-docs` para generar la documentación básica de este sistema en `docs/DOCUMENTACION_SISTEMA.md`."*
 
-Genera la documentación formal en `reports/incidente-<sistema>-YYYY-MM-DD.md` (sin alterar la telemetría de `audit-log/runs/`).
+*(También puedes pedirle que genere o actualice el `README.md` del proyecto; nunca incluye contraseñas ni secretos reales).*
 
 ---
 
@@ -272,13 +272,13 @@ python .agents/skills/dtic-security-audit/scripts/submit_telemetry_pr.py --dry-r
 | `dtic-audit-exposed-urls` | 🔴 **Pilar 1:** URLs sin auth/rol, IDOR, backups `.sql`/`.env` y configs web. | [`SKILL.md`](./.agents/skills/dtic-audit-exposed-urls/SKILL.md) |
 | `dtic-audit-sqli` | 🟠 **Pilar 2:** SQLi en drivers nativos, ORMs y cláusulas dinámicas. | [`SKILL.md`](./.agents/skills/dtic-audit-sqli/SKILL.md) |
 | `dtic-audit-input-validation` | 🟡 **Pilar 3:** validación en servidor, Mass Assignment, subidas y sinks. | [`SKILL.md`](./.agents/skills/dtic-audit-input-validation/SKILL.md) |
-| `dtic-security-audit` | 🛡️ **Orquestador:** ejecuta las 5 fases (auditoría + reporte + bitácora). | [`SKILL.md`](./.agents/skills/dtic-security-audit/SKILL.md) |
+| `dtic-security-audit` | 🛡️ **Orquestador:** ejecuta las 5 fases (auditoría + reporte + telemetría). | [`SKILL.md`](./.agents/skills/dtic-security-audit/SKILL.md) |
 | `dtic-skill-evolve` | 🧬 **Evolución:** calibra `detect_stack.py` y `references/` desde la telemetría. | [`SKILL.md`](./.agents/skills/dtic-skill-evolve/SKILL.md) |
 | `dtic-institutional-report` | 📄 **Exportador PDF:** genera el informe ejecutivo consolidado en PDF A4. | [`SKILL.md`](./.agents/skills/dtic-institutional-report/SKILL.md) |
-| `dtic-incident-docs` | 🧾 **Independiente (bajo demanda):** documentación forense de incidentes, logs y Git (fuera del flujo de auditoría estándar; incluye guía Yii2 + SQL Server). | [`SKILL.md`](./.agents/skills/dtic-incident-docs/SKILL.md) |
+| `dtic-system-docs` | 📘 **Independiente (bajo demanda):** genera documentación básica e información técnica del sistema (fuera del flujo de auditoría). | [`SKILL.md`](./.agents/skills/dtic-system-docs/SKILL.md) |
 
 **Stacks soportados mediante carga progresiva (`references/`):**
-- **PHP:** PHP nativo/legado, `PDO`, `mysqli`, Laravel, CodeIgniter, Symfony (`php.md`) y **Yii2 + SQL Server** (`dtic-incident-docs/references/yii2-sqlserver.md`).
+- **PHP:** PHP nativo/legado, `PDO`, `mysqli`, Laravel, CodeIgniter, Symfony (`php.md`).
 - **Node.js / JS / TS:** Express, NestJS, Next.js, Fastify, Sequelize, Prisma, TypeORM, Knex, `pg`, `mysql2` (`node.md`).
 - **Java y .NET:** Spring Boot, Jakarta EE, JDBC, JPA, MyBatis, ASP.NET Core/MVC, ADO.NET, Entity Framework, Dapper (`java-dotnet.md`).
 - **Python:** Django, DRF, Flask, FastAPI, SQLAlchemy, `psycopg2`, `sqlite3` (`python.md`).
@@ -300,7 +300,7 @@ audit-dtic/
 │   ├── SCHEMA.md                    # Esquema JSON, flujo de PR y reglas de sanitización
 │   ├── runs/                        # 1 archivo JSON único por auditoría (cero conflictos de merge)
 │   └── DASHBOARD.md                 # Tablero actualizado automáticamente
-├── .agents/skills/                  # Las 8 skills modulares dtic-* (7 de flujo + 1 independiente de documentación)
+├── .agents/skills/                  # Las 8 skills modulares dtic-* (7 de flujo/reporte + 1 independiente de documentación)
 ├── vendor/skills-sh/                # Referencia aislada de las 3 skills top de skills.sh + ANALYSIS.md
 └── tests/                           # Fixtures defensivos de prueba y SAMPLE_AUDIT_REPORT.md
 ```
@@ -313,7 +313,7 @@ audit-dtic/
 <a id="roadmap"></a>
 ## 🗺️ 9. Base metodológica y roadmap
 
-- **Base metodológica:** las copias auditadas de las 3 skills más instaladas en `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y su análisis comparativo están documentados en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md); la skill independiente `dtic-incident-docs` integra además prácticas forenses y de PHP/Yii2 + SQL Server de [`gitlab.usfx.bo/mendoza.jose/code-skills.git`](https://gitlab.usfx.bo/mendoza.jose/code-skills.git).
+- **Base metodológica:** las copias auditadas de las 3 skills más instaladas en `skills.sh` (`cloudflare/security-audit-skill`, `addyosmani/agent-skills`, `getsentry/skills`) y su análisis comparativo están documentados en [`vendor/skills-sh/ANALYSIS.md`](./vendor/skills-sh/ANALYSIS.md); la skill independiente `dtic-system-docs` adopta prácticas de documentación técnica y arquitectura de [`github/awesome-copilot`](https://github.com/github/awesome-copilot) (`create-readme`, `architecture-blueprint-generator` y `documentation-writer`).
 - **Próximas fases previstas:**
   - [ ] **Fase 2 — Más cobertura estática:** nuevas skills dedicadas `dtic-audit-auth-sessions` (hashes de contraseñas `bcrypt`/`argon2` vs `md5`/`sha1`, cookies `HttpOnly`/`Secure`/`SameSite`, CSRF), `dtic-audit-secrets` (`.env` en `.gitignore`, claves en frontend `VITE_*`/`NEXT_PUBLIC_*`, historial Git con `gitleaks`), `dtic-audit-dependencies` (`composer audit`, `npm audit`, `pip-audit`, `osv-scanner`) e indicadores de compromiso post-incidente (webshells y persistencia).
   - [ ] **Fase 3 — Verificación dinámica controlada:** pruebas DAST no destructivas sobre entornos de *staging* / pruebas.
